@@ -190,15 +190,17 @@ public struct AlbumDetailView: View {
                 // Load remaining pages for long albums
                 var cont = continuation
                 var guardCount = 0
-                while let token = cont, guardCount < 10 {
+                while guardCount < 10 {
                     guardCount += 1
+                    let token = cont
                     let obj = try? await env.innerTube.browse(browseId: albumID, continuation: token)
                     guard let obj else { break }
                     let secs = YTRendererParser.parseSections(obj)
                     let more = secs.flatMap(\.songs)
                     if more.isEmpty { break }
                     await MainActor.run { songs.append(contentsOf: more) }
-                    cont = YTRendererParser.continuationToken(obj)
+                    guard let next = YTRendererParser.continuationToken(obj) else { break }
+                    cont = next
                 }
             }
         } catch {
@@ -1047,7 +1049,6 @@ public struct MoodAndGenresView: View {
                             LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
                             Text(song.title).font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
                                 .padding(12).lineLimit(2)
-                            _ = idx
                         }
                         .frame(height: 104)
                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -1427,9 +1428,9 @@ public struct LocalSongsView: View {
             }
         }
         .navigationTitle("Local songs")
-        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.audio, .mp3, .mpeg4Audio, .wav, .flac]) { result in
+        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.audio, .mp3, .mpeg4Audio, .wav, UTType(filenameExtension: "flac") ?? .audio]) { result in
             if case .success(let urls) = result {
-                Task { await env.localMedia.importFiles(at: urls) }
+                Task { await env.localMedia.importFiles(at: [urls]) }
             }
         }
         .refreshable { await env.localMedia.rescan() }
@@ -1521,31 +1522,34 @@ public struct HistoryView: View {
                                        message: env.settings.pauseListeningHistory ? "Listening history is paused in Settings → Privacy." : "Songs you play will appear here.")
                     }
                     ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
-                        let (title, events) = group
-                        HStack {
-                            Text(title).font(.system(size: 16, weight: .bold))
-                            Spacer()
-                            Button("Shuffle") {
-                                Task { await env.audio.playQueue(songs: events.map(\.song).shuffled(), title: title) }
-                            }
-                            .font(.system(size: 13, weight: .semibold))
-                        }
-                        .padding(.horizontal, 16)
-                        ForEach(Array(events.enumerated()), id: \.offset) { _, event in
-                            let idx = grouped.flatMap(\.1).firstIndex(where: { $0.song.id == event.song.id }) ?? 0
-                            _ = idx
-                            SongRow(song: event.song, isCurrent: env.audio.currentSong?.id == event.song.id, isPlaying: env.audio.isPlaying) {
-                                let all = historyEventsAll()
-                                Task { await env.audio.playQueue(songs: all, startIndex: all.firstIndex(where: { $0.id == event.song.id }) ?? 0, title: "History") }
-                            } onMenu: { env.songMenuRequest = event.song }
-                            .padding(.horizontal, 16)
-                            .contextMenu {
-                                ShareLink("Share", item: "\(event.song.title) — \(event.song.artistNamesJoined)")
-                            }
-                        }
+                        historyGroupRow(title: group.0, events: group.1)
                     }
                 }
                 .padding(.bottom, 120)
+            }
+        }
+    }
+
+
+    @ViewBuilder
+    private func historyGroupRow(title: String, events: [(song: MediaSong, date: Date)]) -> some View {
+        HStack {
+            Text(title).font(.system(size: 16, weight: .bold))
+            Spacer()
+            Button("Shuffle") {
+                Task { await env.audio.playQueue(songs: events.map(\.song).shuffled(), title: title) }
+            }
+            .font(.system(size: 13, weight: .semibold))
+        }
+        .padding(.horizontal, 16)
+        ForEach(Array(events.enumerated()), id: \.offset) { _, event in
+            SongRow(song: event.song, isCurrent: env.audio.currentSong?.id == event.song.id, isPlaying: env.audio.isPlaying) {
+                let all = historyEventsAll()
+                Task { await env.audio.playQueue(songs: all, startIndex: all.firstIndex(where: { $0.id == event.song.id }) ?? 0, title: "History") }
+            } onMenu: { env.songMenuRequest = event.song }
+            .padding(.horizontal, 16)
+            .contextMenu {
+                ShareLink("Share", item: "\(event.song.title) — \(event.song.artistNamesJoined)")
             }
         }
     }

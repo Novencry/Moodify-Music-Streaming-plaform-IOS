@@ -364,7 +364,7 @@ public struct PlayerView: View {
                         .foregroundStyle(isLiked(song) ? env.themeState.accent : foreground)
                         .frame(width: 40, height: 40)
                 }
-                Button { if let u = song.thumbnailURL { shareSong(song) }; _ = u } label: {
+                Button { shareSong(song) } label: {
                     Image(systemName: "square.and.arrow.up").font(.system(size: 18)).foregroundStyle(foreground).frame(width: 40, height: 40)
                 }
                 Button { showMenu = true } label: {
@@ -608,6 +608,7 @@ public struct PlayerView: View {
 
     // MARK: V7 Immersive
 
+    @ViewBuilder
     private var playerV7Immersive: some View {
         let song = env.audio.currentSong!
         ZStack {
@@ -657,6 +658,7 @@ public struct PlayerView: View {
 
     // MARK: V8
 
+    @ViewBuilder
     private var playerV8: some View {
         let song = env.audio.currentSong!
         ZStack {
@@ -693,6 +695,7 @@ public struct PlayerView: View {
 
     // MARK: V11
 
+    @ViewBuilder
     private var playerV11: some View {
         let song = env.audio.currentSong!
         let field = artworkColors.first ?? env.themeState.accent

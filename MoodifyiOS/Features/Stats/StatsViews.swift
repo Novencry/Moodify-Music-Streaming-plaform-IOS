@@ -460,7 +460,7 @@ public struct YearInMusicView: View {
             YearStoryView(year: selectedYear, snapshot: snapshot)
                 .environmentObject(env)
         }
-        .sheet(item: Binding<ShareImageItem2?>(get: { shareImage.map(ShareImageItem2.init) }, set: { _ in shareImage = nil })) { item in
+        .sheet(item: Binding<ShareImageItem2?>(get: { shareImage.map { ShareImageItem2(image: $0) } }, set: { _ in shareImage = nil })) { item in
             ShareSheet(activityItems: [item.image])
         }
     }

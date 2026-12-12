@@ -514,7 +514,7 @@ public struct ModulesSettingsView: View {
                             .foregroundStyle(env.themeState.accent)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(module.manifest.name).font(.system(size: 16, weight: .semibold))
-                            Text("v\(module.version) · \(module.id)").font(.caption).foregroundStyle(.secondary)
+                            Text("v\(module.manifest.version) · \(module.id)").font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
                         Toggle("", isOn: Binding(
@@ -579,7 +579,7 @@ public struct ModuleDetailSheet: View {
             Form {
                 Section("Module") {
                     LabeledContent("ID", value: module.id)
-                    LabeledContent("Version", value: module.version)
+                    LabeledContent("Version", value: module.manifest.version)
                     if let caps = module.manifest.capabilities {
                         ForEach(caps.keys.sorted(), id: \.self) { cap in
                             Toggle(cap, isOn: .constant(caps[cap] ?? false)).disabled(true)

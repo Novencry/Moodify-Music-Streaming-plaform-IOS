@@ -616,12 +616,12 @@ public struct SongsLibraryListView: View {
         }
         if !query.isEmpty {
             let q = query.lowercased()
-            list = list.filter { $0.title.lowercased().contains(q) || $0.artistNamesJoined.lowercased().contains(q) }
+            list = list.filter { $0.title.lowercased().contains(q) || $0.artistNames.joined(separator: ", ").lowercased().contains(q) }
         }
         let sorted: [DBSong]
         switch sortKey {
         case 1: sorted = list.sorted { $0.title < $1.title }
-        case 2: sorted = list.sorted { $0.artistNamesJoined < $1.artistNamesJoined }
+        case 2: sorted = list.sorted { $0.artistNames.joined(separator: ", ") < $1.artistNames.joined(separator: ", ") }
         case 3: sorted = list.sorted { $0.playCount > $1.playCount }
         default: sorted = list.sorted { ($0.createdDate) > ($1.createdDate) }
         }

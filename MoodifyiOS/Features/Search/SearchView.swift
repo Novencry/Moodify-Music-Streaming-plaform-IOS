@@ -364,7 +364,7 @@ public struct SearchOverlayView: View {
     private func localSearch(_ q: String) {
         let needle = q.lowercased()
         localResults = env.library.allSongs().filter {
-            $0.title.lowercased().contains(needle) || $0.artistNamesJoined.lowercased().contains(needle)
+            $0.title.lowercased().contains(needle) || $0.artistNames.joined(separator: ", ").lowercased().contains(needle)
         }.map { $0.toMediaSong() }
     }
 

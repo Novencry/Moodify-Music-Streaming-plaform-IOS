@@ -675,8 +675,10 @@ public struct TogetherView: View {
                 Button {
                     Task { await hostOnline() }
                 } label: {
-                    if isWorking { ProgressView().controlSize(.small) } else { Text("Host online room") }
-                        .frame(maxWidth: .infinity)
+                    Group {
+                        if isWorking { ProgressView().controlSize(.small) } else { Text("Host online room") }
+                    }
+                    .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent).tint(env.themeState.accent)
                 .disabled(isWorking)

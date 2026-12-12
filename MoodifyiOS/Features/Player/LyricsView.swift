@@ -87,7 +87,7 @@ public struct LyricsView: View {
                     if env.settings.translateLyrics { Task { await translate() } }
                 }
                 Button("Sync offset…") { showOffsetSheet = true }
-                Button("Share lyrics image") { shareItem = renderShareImage().map(ShareImageItem.init) }
+                Button("Share lyrics image") { shareItem = renderShareImage().map { ShareImageItem(image: $0) } }
                 Button("Search lyrics online…") { Task { await searchOnline() } }
                 if let plain = lyrics?.plainText {
                     Button("Copy lyrics") { UIPasteboard.general.string = plain }
@@ -339,7 +339,7 @@ public struct LyricsView: View {
     private func romanized(_ text: String) -> String {
         let mutable = NSMutableString(string: text) as CFMutableString
         CFStringTransform(mutable, nil, kCFStringTransformToLatin, false)
-        CFStringTransform(mutable, nil, kCFStringTransformStripCombiningDiacritics, false)
+        CFStringTransform(mutable, nil, kCFStringTransformStripDiacritics, false)
         return mutable as String
     }
 

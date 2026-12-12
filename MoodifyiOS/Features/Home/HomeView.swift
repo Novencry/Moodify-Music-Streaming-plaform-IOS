@@ -351,7 +351,7 @@ public struct HomeView: View {
     }
 
     @ViewBuilder
-    private func songCardsRow(songs: [MediaSong], title: String) -> some View {
+    private func songCardsRow(songs: [MediaSong], title: String?) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: 14) {
                 ForEach(Array(songs.enumerated()), id: \.element.id) { idx, song in
@@ -479,7 +479,6 @@ public struct PlaylistThumbGridView: View {
         let songs = env.library.playlistSongs(playlistID: playlistID)
         GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height
-            let top = songs.prefix(2)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 2), GridItem(.flexible(), spacing: 2)], spacing: 2) {
                 ForEach(0..<4, id: \.self) { i in
                     let url = songs.indices.contains(i) ? songs[i].thumbnailURL : nil
@@ -488,7 +487,6 @@ public struct PlaylistThumbGridView: View {
             }
             .frame(width: w, height: h)
             .clipped()
-            _ = top
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
