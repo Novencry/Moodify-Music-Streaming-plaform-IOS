@@ -8,14 +8,15 @@ Together sessions, statistics, backup/restore).
 **Current version: 3.5.0** (build 30500, aligned with the Android/PC
 release line). Minimum iOS 17 (SwiftData, ShazamKit).
 
-> Status: **in-progress port.** This repository is being built from the Android
-> codebase (`D:\MoodifyAndroid`, GPL-3.0, base Metrolist/Rukamori — see
-> `docs/PORTING_MAP.md` and `NOTICE.md`). It targets **sideloading to a personal
-> device** and **cloud-Mac CI** (GitHub Actions `macos-15`), because iOS apps
-> cannot be compiled on Windows. The first-pass port is complete (project,
-> architecture, all screens, services and settings), compiled by CI; expect a
-> first-build fix pass on the Mac for Swift/Xcode version nits. Known partials
-> are listed honestly under [Known partials](#known-partials).
+> Status: **compiles and builds green in CI.** Built from the Android
+> codebase (GPL-3.0, base Metrolist/Rukamori — see `docs/PORTING_MAP.md` and
+> `NOTICE.md`) for **sideloading to a personal device** via cloud-Mac CI
+> (GitHub Actions `macos-15`, unsigned simulator build + `MoodifyiOS.app`
+> artifact each run, `BUILD SUCCEEDED`), because iOS apps cannot be compiled
+> on Windows. The app boots in the CI simulator (see screenshots below);
+> on-device runtime behaviour (signing, actual playback, CarPlay) still
+> needs a physical-device pass. Known partials are listed honestly under
+> [Known partials](#known-partials).
 
 **Contents**
 - [Screenshots](#screenshots)
@@ -27,17 +28,24 @@ release line). Minimum iOS 17 (SwiftData, ShazamKit).
 
 ## Screenshots
 
-> **No committed captures yet.** CI now captures automatically: the
-> `screenshots` job in `.github/workflows/ios-ci.yml` boots an iPhone
-> simulator on the `macos-15` runner, installs the app built by the
-> `build` job, seeds past the onboarding gate, and uploads the Home
-> screen as the **`ios-screenshots` artifact** on each run's summary
-> page (it only reddens nothing — the job is `continue-on-error`, and
-> it needs a green build first; deeper screens need UI taps, i.e. a
-> UI-test target). To put captures in this repo: download that
-> artifact, save the PNGs here as `01-home.png`, `02-player.png`,
-> `03-lyrics.png`, `04-library.png`, `05-settings.png`, and add the
-> gallery below them (naming/template in `screenshots/.gitkeep`).
+Captured automatically in CI: the `screenshots` job in
+`.github/workflows/ios-ci.yml` boots an iPhone simulator on the
+`macos-15` runner, installs the app built by the `build` job, seeds
+past the onboarding gate, and uploads PNGs as the
+**`ios-screenshots` artifact** on each run. Committed captures live in
+[`screenshots/`](screenshots/) — currently the Home screen right after
+launch (dark theme, floating glass tab bar, Moodify action row). The
+feed below the actions populates from YouTube Music once signed in /
+network-permitted; deeper screens (player, lyrics, library, settings)
+need a UI-test target for taps — planned next.
+
+<p>
+  <img src="screenshots/01-home.png" width="300" alt="Moodify iOS — Home screen (DJ Session, Deezer, Catalogs, RSS Podcasts, Prompt actions, floating Home/Search/Library tab bar)">
+</p>
+
+*Home — captured from the CI simulator build (run 49025200197). A second
+capture (`screenshots/02-home-loaded.png`, ~10 s later) is near-identical
+while the remote feed loads.*
 
 App icons (the four bundled variants):
 
@@ -45,6 +53,9 @@ App icons (the four bundled variants):
 |---|---|---|---|
 | <img src="MoodifyiOS/Assets.xcassets/AppIcon.appiconset/icon-1024.png" width="96" alt="Default app icon"> | <img src="MoodifyiOS/Assets.xcassets/AppIconGold.appiconset/icon-1024.png" width="96" alt="Gold app icon"> | <img src="MoodifyiOS/Assets.xcassets/AppIconMidnight.appiconset/icon-1024.png" width="96" alt="Midnight app icon"> | <img src="MoodifyiOS/Assets.xcassets/AppIconRed.appiconset/icon-1024.png" width="96" alt="Red app icon"> |
 | *Default* | *Gold* | *Midnight* | *Red* |
+
+*Default icon is generated from the desktop app's `assets/icons/m.ico`
+(256 px source, flattened over black at 1024 px for the asset catalog).*
 
 ## Features
 
