@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>Moodify</string>
+	<key>CFBundleName</key>
+	<string>Moodify</string>
+	<key>UISupportedDevices</key>
+	<array>
+		<string>iPhone</string>
+		<string>iPad</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+		<string>remote-notification</string>
+	</array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Moodify uses the microphone to recognize songs playing around you (ShazamKit), matching Android's music recognition.</string>
+	<key>NSUserNotificationUsageDescription</key>
+	<string>Moodify never spams notifications; this is only used for Together session invites and download completion.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Moodify uses local network access for Together listening sessions.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_moodify-together._tcp</string>
+	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>moodify</string>
+			</array>
+			<key>CFBundleURLName</key>
+			<string>com.moodify.player</string>
+		</dict>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>discord-1471077862894207160</string>
+			</array>
+			<key>CFBundleURLName</key>
+			<string>Discord OAuth</string>
+		</dict>
+	</array>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>music</string>
+		<string>spotify</string>
+		<string>youtube</string>
+		<string>youtubemusic</string>
+	</array>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>CPTemplateApplicationSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneDelegateClassName</key>
+					<string>MoodifyiOSCarPlaySceneDelegate</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>INPlayMediaIntent</string>
+		<string>INStartCallIntent</string>
+	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>UIRequiresFullScreen</key>
+	<false/>
+</dict>
+</plist>

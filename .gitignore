@@ -1,0 +1,21 @@
+.DS_Store
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+*.ipa
+*.dSYM.zip
+*.dSYM
+*.hmap
+*.xccheckout
+*.framework
+*.lldbinit
+
+# Signing / secrets — never commit (mirrors Android local.properties)
+Config/Secrets.xcconfig
+Config/*.xcconfig.local
+!Config/Secrets.example.xcconfig
+
+# Python (project generator)
+__pycache__/
+*.pyc
