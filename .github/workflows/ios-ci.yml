@@ -130,7 +130,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/app"
           ditto -x -k "$RUNNER_TEMP/MoodifyiOS-simulator-app.zip" "$RUNNER_TEMP/app"
-          find "$RUNNER_TEMP/app" -name 'MoodifyiOS.app' -maxdepth 3
+          echo "Unpacked layout:"
+          find "$RUNNER_TEMP/app" -maxdepth 3 | head -40
 
       - name: Pick an iPhone simulator
         run: |
@@ -152,8 +153,14 @@ jobs:
 
       - name: Install app
         run: |
-          APP=$(find "$RUNNER_TEMP/app" -name 'MoodifyiOS.app' | head -1)
-          echo "Installing $APP"
+          # ditto -c -k of a bundle puts the bundle *contents* at the zip root
+          # (no MoodifyiOS.app folder), so detect the bundle either way.
+          APP=$(find "$RUNNER_TEMP/app" -name 'MoodifyiOS.app' -type d | head -1)
+          if [ -z "$APP" ] && [ -f "$RUNNER_TEMP/app/Info.plist" ]; then APP="$RUNNER_TEMP/app"; fi
+          if [ -z "$APP" ]; then APP=$(dirname "$(find "$RUNNER_TEMP/app" -name Info.plist | head -1)"); fi
+          echo "Installing bundle: $APP"
+          ls -la "$APP" | head -20
+          test -n "$APP"
           xcrun simctl install "$UDID" "$APP"
 
       # First launch creates the app container/defaults; terminate,
