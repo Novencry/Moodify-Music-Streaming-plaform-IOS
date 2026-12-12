@@ -476,6 +476,8 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = EB87C229E3579A5B5DB81156 /* Secrets.xcconfig */;
 			buildSettings = {
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = "";
@@ -498,6 +500,8 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = EB87C229E3579A5B5DB81156 /* Secrets.xcconfig */;
 			buildSettings = {
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = "";

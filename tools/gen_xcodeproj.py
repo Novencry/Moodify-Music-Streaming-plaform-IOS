@@ -284,6 +284,8 @@ def main():
         lines.append("\t\t};")
     # Target configs
     target_build_settings = [
+        f"SDKROOT = iphoneos;",
+        f"SUPPORTED_PLATFORMS = \"iphoneos iphonesimulator\";",
         f"ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;",
         f"CODE_SIGN_STYLE = Automatic;",
         f"DEVELOPMENT_TEAM = \"\";",
