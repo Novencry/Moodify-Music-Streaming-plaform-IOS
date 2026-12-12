@@ -11,7 +11,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         // Background scheduled-backup task registration (Android WorkManager parity, 02:00 anchor approximated by BGProcessingTask)
         BGTaskScheduler.shared.register(forTaskWithIdentifier: "com.moodify.player.scheduled-backup", using: nil) { task in
             guard let task = task as? BGProcessingTask else { task.setTaskCompleted(success: false); return }
-            task.expirationHandler = { task.cancelAllTaskRequests() }
+            task.expirationHandler = { } // BGProcessingTask has no cancelAllTaskRequests; work checks expiry via Task cancellation
             Task { @MainActor in
                 let env = AppEnvironment.shared
                 if env.backup.backupDue() {

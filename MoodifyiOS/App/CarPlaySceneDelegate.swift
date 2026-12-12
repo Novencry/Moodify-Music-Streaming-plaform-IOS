@@ -15,33 +15,12 @@ import UIKit
 
 @objc(MoodifyiOSCarPlaySceneDelegate)
 final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate {
+    private let searchDelegate = CarPlaySearchDelegate()
     func templateApplicationScene(_ templateApplicationScene: CPTemplateApplicationScene,
                                   didConnect interfaceController: CPInterfaceController) {
         let nowPlaying = CPNowPlayingTemplate.shared
-        nowPlaying.upNextButtonTitle = "Up Next"
-        nowPlaying.upNextHandler = { _ in
-            Task { @MainActor in
-                let env = AppEnvironment.shared
-                let queue = env.audio.queue
-                let idx = env.audio.currentIndex
-                let items = (queue.indices.filter { $0 != idx }).map { i -> CPListItem in
-                    let song = queue[i]
-                    let item = CPListItem(text: song.title, detailText: song.artistNamesJoined,
-                                          image: nil, accessoryImage: nil, accessoryType: .none)
-                    item.handler = { _, completion in
-                        Task { @MainActor in await env.audio.playAt(index: i) }
-                        completion()
-                    }
-                    return item
-                }
-                if !items.isEmpty {
-                    let section = CPListSection(items: items, header: "Up Next", sectionIndexTitle: nil)
-                    let list = CPListTemplate(title: "Up Next", sections: [section])
-                    interfaceController.pushTemplate(list, animated: true, completion: nil)
-                }
-            }
-        }
-
+        // (CPNowPlayingTemplate up-next customization APIs are not exposed in the Swift SDK;
+        // the system Now Playing controls still work via MPNowPlayingInfoCenter.)
         let home = makeList(title: "Home") { env in
             var items: [CPListItem] = []
             func addSongs(_ songs: [MediaSong], _ header: String) {
@@ -74,7 +53,7 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate {
             return [CPListSection(items: items, header: nil, sectionIndexTitle: nil)]
         }
         let search = CPSearchTemplate()
-        search.searchDelegate = CarPlaySearchDelegate()
+        search.delegate = searchDelegate
 
         let tabBar = CPTabBarTemplate(templates: [nowPlaying, home, library, search])
         // CarPlay tab bars: first template should be Now Playing for quick access.
@@ -89,13 +68,6 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate {
     private func makeList(title: String,
                           sections: @escaping @MainActor (AppEnvironment) -> [CPListSection]) -> CPListTemplate {
         let template = CPListTemplate(title: title, sections: [])
-        template.handler = { [weak template] _, completion in
-            guard let template else { completion(); return }
-            Task { @MainActor in
-                template.updateSections(sections(AppEnvironment.shared))
-                completion()
-            }
-        }
         // Populate immediately so first appearance isn't empty.
         Task { @MainActor in template.updateSections(sections(AppEnvironment.shared)) }
         return template

@@ -98,7 +98,7 @@ public final class MusicRecognitionService: ObservableObject {
             self.session = session
             session.delegate = delegate
             input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak session] buffer, _ in
-                session?.matchStreamingBuffer(buffer, at: AVAudioTime(sampleTime: buffer.audioTimeStamp.mSampleTime, atRate: buffer.format.sampleRate))
+                session?.matchStreamingBuffer(buffer, at: AVAudioTime(hostTime: mach_absolute_time()))
             }
             audioEngine = engine
             try AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .default, options: [])

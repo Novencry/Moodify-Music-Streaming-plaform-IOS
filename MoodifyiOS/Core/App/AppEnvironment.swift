@@ -6,19 +6,6 @@ import SwiftUI
 import Combine
 import UIKit
 
-public extension ObservableObject where Self: AnyObject {
-    /// Binding to a published property of a nested ObservableObject
-    /// (e.g. `Binding(get: { env.settings.darkMode }, set: { env.settings.darkMode = $0 })`), since `$env.settings.x`
-    /// does not project through a `let` reference.
-    func bind<T>(_ keyPath: WritableKeyPath<Self, T>) -> Binding<T> {
-        Binding(get: { self[keyPath: keyPath] },
-                set: { newValue in
-                    self[keyPath: keyPath] = newValue
-                    self.objectWillChange.send()
-                })
-    }
-}
-
 @MainActor
 public final class AppEnvironment: ObservableObject {
     public static let shared: AppEnvironment = AppEnvironment()

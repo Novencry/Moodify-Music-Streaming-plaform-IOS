@@ -588,7 +588,7 @@ public final class AudioEngine: ObservableObject {
             MPMediaItemPropertyPlaybackDuration: durationSec > 0 ? durationSec : Double(song.durationSec ?? 0),
             MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? Double(player.rate) : 0.0,
             MPNowPlayingInfoPropertyIsLiveStream: song.source == .radio,
-            MPMediaItemPropertyMediaType: song.isVideo ? MPMediaItem.MediaType.video.rawValue : MPMediaItem.MediaType.music.rawValue,
+            MPMediaItemPropertyMediaType: song.isVideo ? MPMediaType.musicVideo.rawValue : MPMediaType.music.rawValue,
         ]
         if let album = song.album?.title, !album.isEmpty { info[MPMediaItemPropertyAlbumTitle] = album }
         if let img = artworkImage {
