@@ -235,7 +235,7 @@ public final class LyricsService {
         let urlStr = "https://lyrics-api.boidu.dev/?track=\(q(title))&artist=\(q(artist))"
         guard let url = URL(string: urlStr) else { return nil }
         let data = try await getData(url)
-        guard let obj = JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
         // Responses vary: {ttml|lyrics|syncedLyrics}. Parse defensively.
         if let ttml = obj["ttml"] as? String, !ttml.isEmpty {
             let lines = Self.parseTTML(ttml)
@@ -253,7 +253,7 @@ public final class LyricsService {
     private func lrcRed(title: String, artist: String) async throws -> LyricsResult? {
         guard let url = URL(string: "https://lrc.red/api/search?q=\(q("\(artist) \(title)"))") else { return nil }
         let data = try await getData(url)
-        guard let obj = JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return nil }
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return nil }
         for item in obj {
             if let synced = item["syncedLyrics"] as? String, !synced.isEmpty {
                 return LyricsResult(provider: "LrcRed", lines: Self.parseLRC(synced), isSynced: true)
@@ -270,14 +270,14 @@ public final class LyricsService {
     private func kuGou(title: String, artist: String) async throws -> LyricsResult? {
         guard let searchURL = URL(string: "https://mobileservice.kugou.com/api/v3/search/song?keyword=\(q("\(artist) \(title)"))&page=1&pagesize=5") else { return nil }
         let data = try await getData(searchURL)
-        guard let obj = JSONSerialization.jsonObject(with: data) as? [String: Any],
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let info = obj["data"] as? [String: Any],
               let infos = info["info"] as? [[String: Any]],
               let first = infos.first,
               let hash = first["hash"] as? String else { return nil }
         guard let dlURL = URL(string: "https://lyrics.kugou.com/download?ver=1&client=pc&id=\(hash)&fmt=lrc") else { return nil }
         let dlData = try await getData(dlURL)
-        guard let dlObj = JSONSerialization.jsonObject(with: dlData) as? [String: Any],
+        guard let dlObj = try? JSONSerialization.jsonObject(with: dlData) as? [String: Any],
               let contentB64 = dlObj["content"] as? String,
               let contentData = Data(base64Encoded: contentB64),
               let lrc = String(data: contentData, encoding: .utf8) else { return nil }
@@ -288,7 +288,7 @@ public final class LyricsService {
         guard song.source == .youtube else { return nil }
         guard let url = URL(string: "https://api-lyrics.simpmusic.org/v1/\(song.id)") else { return nil }
         let data = try await getData(url)
-        guard let obj = JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
         if let synced = obj["lyrics"] as? String, !synced.isEmpty {
             // SimpMusic returns LRC-ish or plain depending on track
             let lines = Self.parseLRC(synced)
@@ -302,7 +302,7 @@ public final class LyricsService {
         let a = artist.split(separator: ",").first.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? artist
         guard let url = URL(string: "https://api.lyrics.ovh/v1/\(q(a))/\(q(title))") else { return nil }
         let data = try await getData(url)
-        guard let obj = JSONSerialization.jsonObject(with: data) as? [String: Any],
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let plain = obj["lyrics"] as? String, !plain.isEmpty else { return nil }
         return LyricsResult(provider: "Lyrics.ovh", lines: Self.plainToLines(plain), plainText: plain, isSynced: false)
     }
@@ -312,7 +312,7 @@ public final class LyricsService {
         guard !key.isEmpty else { return nil }
         guard let url = URL(string: "https://api.paxsenix.org/search?q=\(q("\(artist) \(title)"))") else { return nil }
         let data = try await getData(url, headers: ["Authorization": "Bearer \(key)"])
-        guard let obj = JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
         if let synced = obj["syncedLyrics"] as? String, !synced.isEmpty {
             return LyricsResult(provider: "Paxsenix", lines: Self.parseLRC(synced), isSynced: true)
         }

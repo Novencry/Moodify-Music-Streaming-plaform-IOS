@@ -886,7 +886,8 @@ public enum YTRendererParser {
             if let th = dict["thumbnail"] as? [String: Any] { consider(th) }
             if let ms = dict["musicThumbnailRenderer"] as? [String: Any], let th = ms["thumbnail"] as? [String: Any] { consider(th) }
         }
-        return best?.url.flatMap { URL(string: $0) }
+        guard let bestURLString = best?.url, let bestURL = URL(string: bestURLString) else { return nil }
+        return bestURL
     }
 
     public static func findVideoId(in dict: [String: Any]) -> String? {

@@ -176,7 +176,7 @@ public final class TogetherService: ObservableObject {
         guard let nwPort = NWEndpoint.Port(rawValue: port) else {
             throw InnerTubeError.decoding("Invalid LAN port \(port)")
         }
-        guard let listener = try? NWListener(using: params, port: nwPort) else {
+        guard let listener = try? NWListener(using: params, on: nwPort) else {
             throw InnerTubeError.decoding("Could not start LAN host on port \(port)")
         }
         self.listener = listener
