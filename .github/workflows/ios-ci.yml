@@ -154,9 +154,14 @@ jobs:
       - name: Install app
         run: |
           # ditto -c -k of a bundle puts the bundle *contents* at the zip root
-          # (no MoodifyiOS.app folder), so detect the bundle either way.
+          # (no MoodifyiOS.app folder), and simctl install requires the bundle
+          # directory to be named *.app — so re-wrap if needed.
           APP=$(find "$RUNNER_TEMP/app" -name 'MoodifyiOS.app' -type d | head -1)
-          if [ -z "$APP" ] && [ -f "$RUNNER_TEMP/app/Info.plist" ]; then APP="$RUNNER_TEMP/app"; fi
+          if [ -z "$APP" ] && [ -f "$RUNNER_TEMP/app/Info.plist" ]; then
+            mkdir -p "$RUNNER_TEMP/bundle"
+            cp -R "$RUNNER_TEMP/app" "$RUNNER_TEMP/bundle/MoodifyiOS.app"
+            APP="$RUNNER_TEMP/bundle/MoodifyiOS.app"
+          fi
           if [ -z "$APP" ]; then APP=$(dirname "$(find "$RUNNER_TEMP/app" -name Info.plist | head -1)"); fi
           echo "Installing bundle: $APP"
           ls -la "$APP" | head -20
