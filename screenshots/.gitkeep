@@ -1,10 +1,14 @@
-Screenshots go here. None captured yet: iOS builds run on cloud-Mac CI
-(macos-15, build-only, never launches the app) and the port is authored
-on Windows with no simulator available.
+Screenshots go here. None committed yet.
 
-To capture: run the app in Xcode (iPhone simulator, iOS 17+) or on a
-device, then save captures with these names and uncomment the gallery
-in README.md (Screenshots section):
+CI captures them for you: the `screenshots` job in
+.github/workflows/ios-ci.yml boots a simulator on the macos-15 runner,
+installs the build job's app, seeds past onboarding
+(UserDefaults key "onboardingCompleted"), and uploads PNGs as the
+`ios-screenshots` artifact (needs a green `build` job first).
+
+To capture manually instead: run the app in Xcode (iPhone simulator,
+iOS 17+) or on a device. Either way, save captures with these names
+and add the gallery in README.md (Screenshots section):
 
   01-home.png      02-player.png     03-lyrics.png
   04-library.png   05-settings.png

@@ -35,10 +35,12 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Select Xcode
+        # Pick the NEWEST Xcode: the oldest 16.0's iOS 18.0 SDK has no matching
+        # simulator runtime on current runner images (actool errors out).
         run: |
-          for app in /Applications/Xcode_16*.app /Applications/Xcode.app /Applications/Xcode_15*.app; do
-            if [ -e "$app" ]; then sudo xcode-select -s "$app"; echo "Selected $app"; break; fi
-          done
+          APP=$(ls -d /Applications/Xcode_*.app /Applications/Xcode.app 2>/dev/null | sort -r | head -n 1)
+          echo "Selected $APP"
+          sudo xcode-select -s "$APP"
           xcodebuild -version || true
           ls /Applications | grep -i xcode || true
 
@@ -72,7 +74,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            > build.log 2>&1 || { echo "=== xcodebuild failed; tail of build.log ==="; tail -n 250 build.log; exit 1; }
+            > build.log 2>&1 || { echo "=== xcodebuild failed; errors ==="; grep -E "error:" build.log | sort -u | head -n 200; echo "=== tail of build.log ==="; tail -n 250 build.log; exit 1; }
           grep -E "BUILD SUCCEEDED" build.log
           tail -n 20 build.log
 
@@ -85,3 +87,100 @@ jobs:
           else
             echo "No test target yet — skipping."
           fi
+
+      # Hand the built simulator app to the screenshots job (bundle
+      # preserved with ditto so frameworks/symlinks survive the trip).
+      - name: Pack simulator app for screenshot job
+        if: success()
+        run: |
+          APP=$(find ~/Library/Developer/Xcode/DerivedData -name 'MoodifyiOS.app' -path '*Debug-iphonesimulator*' | head -1)
+          echo "MoodifyiOS.app: $APP"
+          test -n "$APP"
+          ditto -c -k "$APP" "$RUNNER_TEMP/MoodifyiOS-simulator-app.zip"
+
+      - name: Upload simulator app artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MoodifyiOS-simulator-app
+          path: ${{ runner.temp }}/MoodifyiOS-simulator-app.zip
+          if-no-files-found: warn
+
+  # Boot a simulator on the cloud-Mac runner, install the app built
+  # above, skip the first-launch onboarding gate (UserDefaults key
+  # "onboardingCompleted", see Core/Settings/AppSettings.swift), and
+  # capture PNGs as the `ios-screenshots` artifact. The app's own
+  # screens past Home need UI taps, which simctl cannot do — Home is
+  # what this captures today; deeper captures need a UI-test target.
+  # Capture flakiness must never redden CI: the whole job is
+  # continue-on-error and the upload only warns on missing files.
+  screenshots:
+    name: Capture simulator screenshots
+    needs: build
+    runs-on: macos-15
+    continue-on-error: true
+    steps:
+      - name: Download simulator app
+        uses: actions/download-artifact@v4
+        with:
+          name: MoodifyiOS-simulator-app
+          path: ${{ runner.temp }}
+
+      - name: Unpack app
+        run: |
+          mkdir -p "$RUNNER_TEMP/app"
+          ditto -x -k "$RUNNER_TEMP/MoodifyiOS-simulator-app.zip" "$RUNNER_TEMP/app"
+          find "$RUNNER_TEMP/app" -name 'MoodifyiOS.app' -maxdepth 3
+
+      - name: Pick an iPhone simulator
+        run: |
+          echo "Available simulators:"
+          xcrun simctl list devices available | grep -E 'iPhone' | head -8 || true
+          UDID=$(xcrun simctl list devices available \
+            | grep -E 'iPhone' \
+            | grep -Eo '[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}' \
+            | head -1)
+          echo "Simulator UDID: $UDID"
+          test -n "$UDID"
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+
+      - name: Boot simulator
+        run: |
+          open -a Simulator || true
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b -t 300
+
+      - name: Install app
+        run: |
+          APP=$(find "$RUNNER_TEMP/app" -name 'MoodifyiOS.app' | head -1)
+          echo "Installing $APP"
+          xcrun simctl install "$UDID" "$APP"
+
+      # First launch creates the app container/defaults; terminate,
+      # seed past the onboarding gate, then relaunch onto Home.
+      - name: Launch past onboarding
+        continue-on-error: true
+        run: |
+          xcrun simctl launch "$UDID" com.moodify.player || true
+          sleep 4
+          xcrun simctl terminate "$UDID" com.moodify.player || true
+          xcrun simctl spawn "$UDID" defaults write com.moodify.player onboardingCompleted -bool true || true
+          xcrun simctl launch "$UDID" com.moodify.player || true
+
+      - name: Capture screenshots
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          sleep 12
+          xcrun simctl io "$UDID" screenshot --type=png "$RUNNER_TEMP/shots/01-home.png" || true
+          sleep 10
+          xcrun simctl io "$UDID" screenshot --type=png "$RUNNER_TEMP/shots/02-home-loaded.png" || true
+          ls -lh "$RUNNER_TEMP/shots" || true
+
+      - name: Upload screenshots artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-screenshots
+          path: ${{ runner.temp }}/shots/*.png
+          if-no-files-found: warn

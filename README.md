@@ -27,15 +27,17 @@ release line). Minimum iOS 17 (SwiftData, ShazamKit).
 
 ## Screenshots
 
-> **No captures yet.** iOS builds run on the cloud-Mac CI runner
-> (`macos-15`, unsigned simulator build only — it never launches the
-> app), and this port is authored on Windows, so there is no simulator
-> to capture from. To add real screenshots: run the app on a Mac
-> simulator or device, capture Home / Player / Lyrics / Library /
-> Settings, and drop them in `screenshots/` as `01-home.png`,
-> `02-player.png`, `03-lyrics.png`, `04-library.png`,
-> `05-settings.png` — then uncomment the gallery in this section
-> (template is in `screenshots/.gitkeep`).
+> **No committed captures yet.** CI now captures automatically: the
+> `screenshots` job in `.github/workflows/ios-ci.yml` boots an iPhone
+> simulator on the `macos-15` runner, installs the app built by the
+> `build` job, seeds past the onboarding gate, and uploads the Home
+> screen as the **`ios-screenshots` artifact** on each run's summary
+> page (it only reddens nothing — the job is `continue-on-error`, and
+> it needs a green build first; deeper screens need UI taps, i.e. a
+> UI-test target). To put captures in this repo: download that
+> artifact, save the PNGs here as `01-home.png`, `02-player.png`,
+> `03-lyrics.png`, `04-library.png`, `05-settings.png`, and add the
+> gallery below them (naming/template in `screenshots/.gitkeep`).
 
 App icons (the four bundled variants):
 
