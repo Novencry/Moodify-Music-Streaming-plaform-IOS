@@ -36,9 +36,10 @@ public final class ScrobblingService: ObservableObject {
     // MARK: - Last.fm auth
 
     public func fetchAuthURL() async throws -> (url: URL, token: String) {
-        let token = try await lastFmCall(method: "auth.getToken", params: [:], signed: true, keyOnly: true)
-        let url = URL(string: "https://www.last.fm/api/auth/?api_key=\(apiKey)&token=\(token.token)")!
-        return (url, token.token)
+        let res = try await lastFmCall(method: "auth.getToken", params: [:], signed: true, keyOnly: true)
+        guard let tokenStr = res.token, !tokenStr.isEmpty else { throw InnerTubeError.decoding("Last.fm token missing") }
+        let url = URL(string: "https://www.last.fm/api/auth/?api_key=\(apiKey)&token=\(tokenStr)")!
+        return (url, tokenStr)
     }
 
     public func completeAuth(token: String) async throws {
@@ -86,7 +87,7 @@ public final class ScrobblingService: ObservableObject {
         return try JSONDecoder().decode(LastFmResponse.self, from: data)
     }
 
-    private func lastFmTrackCall(method: String, params: [String: String]) async throws {
+    private func lastFmTrackCall(method: String, params: [String: String]) async {
         var all = params
         all["sk"] = lastFmSessionKey
         all["api_sig"] = signature(method: method, params: all.merging(["method": method]) { $1 })

@@ -119,8 +119,8 @@ public final class LyricsService {
             return best
         }
         // YouTube timed lyrics fallback
-        if let browseId = try? await innerTube.lyricsBrowseId(videoId: song.id),
-           let browseId, let yt = try? await innerTube.lyricsFromBrowse(browseId: browseId) {
+        let browseIdBox = try? await innerTube.lyricsBrowseId(videoId: song.id)
+        if let browseId = browseIdBox ?? nil, let yt = try? await innerTube.lyricsFromBrowse(browseId: browseId) {
             library.cacheLyrics(songID: song.id, result: yt)
             return yt
         }
@@ -212,11 +212,11 @@ public final class LyricsService {
         if let d = song.durationSec { urlStr += "&duration=\(d)" }
         guard let url = URL(string: urlStr) else { return nil }
         let data = try await getData(url)
-        guard let obj = JSONSerialization.jsonObject(with: data) as? [Any] else { return nil }
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [Any] else { return nil }
         var best: (score: Double, item: [String: Any])?
         for case let item as [String: Any] in obj {
-            let t = similarity(title, item["trackName"] as? String ?? "")
-            let a = similarity(artist, item["artistName"] as? String ?? "")
+            let t = Self.similarity(title, item["trackName"] as? String ?? "")
+            let a = Self.similarity(artist, item["artistName"] as? String ?? "")
             let score = t * 0.6 + a * 0.4 + ((item["syncedLyrics"] as? String).map { _ in 0.1 } ?? 0)
             if best == nil || score > best!.score { best = (score, item) }
         }

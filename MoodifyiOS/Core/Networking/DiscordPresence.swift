@@ -87,7 +87,8 @@ public final class DiscordPresenceService: ObservableObject {
     private func receiveLoop() async {
         guard let socket else { return }
         do {
-            while let msg = try await socket.receive() {
+            while true {
+                let msg = try await socket.receive()
                 let text: String
                 switch msg {
                 case .string(let s): text = s

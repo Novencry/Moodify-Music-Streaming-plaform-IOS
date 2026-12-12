@@ -173,7 +173,10 @@ public final class TogetherService: ObservableObject {
     public func hostLAN(port: UInt16 = 42117) throws {
         let params = NWParameters.tcp
         params.allowLocalEndpointReuse = true
-        guard let listener = try? NWListener(using: params, port: NWEndpoint.Port(rawValue: port)) else {
+        guard let nwPort = NWEndpoint.Port(rawValue: port) else {
+            throw InnerTubeError.decoding("Invalid LAN port \(port)")
+        }
+        guard let listener = try? NWListener(using: params, port: nwPort) else {
             throw InnerTubeError.decoding("Could not start LAN host on port \(port)")
         }
         self.listener = listener
@@ -182,11 +185,11 @@ public final class TogetherService: ObservableObject {
         let host = localHostAddress() ?? "127.0.0.1"
         roomCode = "LAN-\(port)"
         joinLink = "moodify://together/join?host=\(host)&port=\(port)&sid=\(clientID)&key=together"
-        listener.newConnectionHandler = { [weak self] conn in
+        listener.newConnectionHandler = { [weak self] (conn: NWConnection) in
             guard let self else { conn.cancel(); return }
             Task { @MainActor in self.acceptLAN(conn) }
         }
-        listener.start(queue: .main)
+        listener.start(queue: DispatchQueue.main)
         startHostingLoops()
         log("Hosting LAN room on port \(port) — invite: \(joinLink ?? "")")
     }
@@ -224,7 +227,7 @@ public final class TogetherService: ObservableObject {
     private func acceptLAN(_ conn: NWConnection) {
         let id = ObjectIdentifier(conn)
         connections[id] = conn
-        conn.stateUpdateHandler = { [weak self] state in
+        conn.stateUpdateHandler = { [weak self] (state: NWConnection.State) in
             if case .failed = state {
                 Task { @MainActor in self?.connections.removeValue(forKey: id) }
             }
@@ -264,7 +267,8 @@ public final class TogetherService: ObservableObject {
     private func receiveLoop() async {
         guard let socket else { return }
         do {
-            while let msg = try await socket.receive() {
+            while true {
+                let msg = try await socket.receive()
                 let text: String
                 switch msg {
                 case .string(let s): text = s
@@ -286,7 +290,7 @@ public final class TogetherService: ObservableObject {
         if socket != nil { await sendSocket(obj) }
         for conn in connections.values {
             if let data = try? JSONSerialization.data(withJSONObject: obj) {
-                conn.send(content: data, completion: .contentProcessed { _ in })
+                conn.send(content: data, completion: NWConnection.SendCompletion.contentProcessed { _ in })
             }
         }
     }
@@ -442,14 +446,18 @@ public final class TogetherService: ObservableObject {
     /// Join a LAN room by host:port (moodify://together/join?host=&port=).
     public func joinLAN(host: String, port: UInt16) async {
         let params = NWParameters.tcp
-        let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: port))
+        guard let nwPort = NWEndpoint.Port(rawValue: port) else {
+            log("Invalid LAN port \(port)")
+            return
+        }
+        let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(host), port: nwPort)
         let conn = NWConnection(to: endpoint, using: params)
         let id = ObjectIdentifier(conn)
         connections[id] = conn
         isGuest = true
         roomCode = "LAN-\(port)"
         joinLink = "moodify://together/join?host=\(host)&port=\(port)"
-        conn.stateUpdateHandler = { [weak self] state in
+        conn.stateUpdateHandler = { [weak self] (state: NWConnection.State) in
             if case .failed(let err) = state {
                 print("[Together] LAN join failed: \(err)")
                 Task { @MainActor in self?.connections.removeValue(forKey: id) }
@@ -465,7 +473,7 @@ public final class TogetherService: ObservableObject {
                                        "participant": ["id": self.clientID, "name": self.displayName, "isHost": false] as [String: Any],
                                        "requiresApproval": false]
             if let data = try? JSONSerialization.data(withJSONObject: join) {
-                conn.send(content: data, completion: .contentProcessed { _ in })
+                conn.send(content: data, completion: NWConnection.SendCompletion.contentProcessed { _ in })
             }
             self.log("Joining LAN room \(host):\(port)")
         }

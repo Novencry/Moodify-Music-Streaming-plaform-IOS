@@ -16,7 +16,8 @@ public enum CatalogSource: String, CaseIterable, Sendable {
         case .itunes: return "iTunes"
         case .jamendo: return "Jamendo"
         case .musicBrainz: return "MusicBrainz"
-        case .radioBrowser: return "Live Radio"`n        case .deezer: return "Deezer"
+        case .radioBrowser: return "Live Radio"
+        case .deezer: return "Deezer"
         }
     }
     public var mediaSource: MediaSource {
@@ -24,7 +25,8 @@ public enum CatalogSource: String, CaseIterable, Sendable {
         case .itunes: return .itunes
         case .jamendo: return .jamendo
         case .musicBrainz: return .musicBrainz
-        case .radioBrowser: return .radio`n        case .deezer: return .deezer
+        case .radioBrowser: return .radio
+        case .deezer: return .deezer
         }
     }
 }
@@ -65,8 +67,6 @@ public final class CatalogClients {
     private func getData(_ url: URL, headers: [String: String] = [:]) async throws -> Data {
         var req = URLRequest(url: url)
         for (k, v) in headers { req.setValue(v, forHTTPHeaderField: k) }
-        if let proxy = settings.proxyDictionary { req.url = url } // URLSession proxy handled at session level elsewhere
-        _ = proxy
         let (data, resp) = try await URLSession.shared.data(for: req)
         let code = (resp as? HTTPURLResponse)?.statusCode ?? -1
         guard (200..<300).contains(code) else { throw InnerTubeError.http(code, nil) }

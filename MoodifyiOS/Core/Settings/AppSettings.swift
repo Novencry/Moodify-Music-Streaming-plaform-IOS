@@ -380,9 +380,6 @@ public final class AppSettings: ObservableObject {
             kCFNetworkProxiesHTTPEnable as String: true,
             kCFNetworkProxiesHTTPProxy as String: proxyHost,
             kCFNetworkProxiesHTTPPort as String: proxyPort,
-            kCFNetworkProxiesHTTPSEnable as String: true,
-            kCFNetworkProxiesHTTPSProxy as String: proxyHost,
-            kCFNetworkProxiesHTTPSPort as String: proxyPort,
         ]
     }
 }

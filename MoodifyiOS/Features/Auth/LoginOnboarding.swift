@@ -33,8 +33,9 @@ public struct LoginView: View {
                 Button {
                     Task { await finishLogin() }
                 } label: {
-                    if isChecking { ProgressView().controlSize(.small) } else { Text("Done") }
-                        .font(.system(size: 15, weight: .semibold))
+                    Group {
+                        if isChecking { ProgressView().controlSize(.small) } else { Text("Done").font(.system(size: 15, weight: .semibold)) }
+                    }
                         .padding(.horizontal, 16).padding(.vertical, 8)
                         .background(env.themeState.accent, in: Capsule()).foregroundStyle(.white)
                 }
@@ -178,7 +179,7 @@ public struct OnboardingView: View {
             Text("Moodify works without them, but playback and recognition are better with:")
                 .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 24)
             VStack(spacing: 10) {
-                permissionRow(icon: "bell.fill", title: "Notifications", detail: notif statusTextNotifs, granted: notifGranted) {
+                permissionRow(icon: "bell.fill", title: "Notifications", detail: notifStatusText, granted: notifGranted) {
                     Task { await requestNotifications() }
                 }
                 permissionRow(icon: "mic.fill", title: "Microphone", detail: micGranted ? "Granted — used only for music recognition" : "For music recognition (Shazam)", granted: micGranted) {

@@ -243,8 +243,8 @@ public enum ZipArchive {
 
         func fixedLiteralCodes() throws -> Huffman {
             var lengths = Array(repeating: 8, count: 288)
-            lengths[144..<256] = Array(repeating: 9, count: 112)
-            lengths[256..<280] = Array(repeating: 7, count: 24)
+            for i in 144..<256 { lengths[i] = 9 }
+            for i in 256..<280 { lengths[i] = 7 }
             return try Huffman(lengths: lengths)
         }
         func fixedDistanceCodes() throws -> Huffman {

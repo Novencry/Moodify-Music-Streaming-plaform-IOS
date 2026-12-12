@@ -277,12 +277,12 @@ public final class InnerTubeClient {
         var body: [String: Any] = ["query": query]
         if !filter.rawValue.isEmpty { body["params"] = filter.rawValue }
         if let continuation { body["continuation"] = continuation }
-        let obj = try await post(endpoint: "search", client: .webRemix, body: body)
+        let obj = try await post(endpoint: "search", client: YTClients.webRemix, body: body)
         return YTRendererParser.parseSearch(obj, filter: filter)
     }
 
     public func searchSuggestions(query: String) async throws -> [String] {
-        let obj = try await post(endpoint: "get_search_suggestions", client: .webRemix,
+        let obj = try await post(endpoint: "get_search_suggestions", client: YTClients.webRemix,
                                  body: ["input": query, "params": "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D"])
         var out: [String] = []
         YTJSONWalk.visit(obj) { _, node in
@@ -300,16 +300,16 @@ public final class InnerTubeClient {
         if let continuation { body["continuation"] = continuation }
         else { body["browseId"] = browseId }
         if let params { body["params"] = params }
-        return try await post(endpoint: "browse", client: .webRemix, body: body)
+        return try await post(endpoint: "browse", client: YTClients.webRemix, body: body)
     }
 
     public func home() async throws -> [BrowseSection] {
-        let obj = try await post(endpoint: "browse", client: .webRemix, body: ["browseId": "FEmusic_home"])
+        let obj = try await post(endpoint: "browse", client: YTClients.webRemix, body: ["browseId": "FEmusic_home"])
         return YTRendererParser.parseSections(obj)
     }
 
     public func homeContinuation(_ token: String) async throws -> (sections: [BrowseSection], continuation: String?) {
-        let obj = try await post(endpoint: "browse", client: .webRemix, body: ["continuation": token])
+        let obj = try await post(endpoint: "browse", client: YTClients.webRemix, body: ["continuation": token])
         return (YTRendererParser.parseSections(obj), YTRendererParser.continuationToken(obj))
     }
 
@@ -323,10 +323,10 @@ public final class InnerTubeClient {
         var year: Int?
         YTJSONWalk.visit(obj) { _, node in
             if title.isEmpty, let h = node["musicResponsiveHeaderRenderer"] as? [String: Any] {
-                title = YTRendererParser.runsText(h["title"] as? [String: Any])
+                title = YTRendererParser.runsText(h["title"] as? [String: Any]) ?? ""
                 if let sub = h["subtitle"] as? [String: Any] {
                     artists = YTRendererParser.artistRuns(sub["runs"] as? [[String: Any]] ?? [])
-                    let subText = YTRendererParser.runsText(sub)
+                    let subText = YTRendererParser.runsText(sub) ?? ""
                     year = YTJSONWalk.yearInText(subText)
                 }
                 thumb = YTRendererParser.bestThumbnail(h["thumbnail"] as? [String: Any])
@@ -343,7 +343,7 @@ public final class InnerTubeClient {
         YTJSONWalk.visit(obj) { key, node in
             _ = key
             if let h = node["musicResponsiveHeaderRenderer"] as? [String: Any] {
-                let t = YTRendererParser.runsText(h["title"] as? [String: Any])
+                let t = YTRendererParser.runsText(h["title"] as? [String: Any]) ?? ""
                 if !t.isEmpty { title = t }
                 authLoop: if let sub = h["subtitle"] as? [String: Any], let runs = sub["runs"] as? [[String: Any]] {
                     for r in runs {
@@ -366,12 +366,12 @@ public final class InnerTubeClient {
         var name = "Artist"; var thumb: URL?
         YTJSONWalk.visit(obj) { _, node in
             if let hdr = node["musicVisualHeaderRenderer"] as? [String: Any] {
-                let t = YTRendererParser.runsText(hdr["title"] as? [String: Any])
+                let t = YTRendererParser.runsText(hdr["title"] as? [String: Any]) ?? ""
                 if !t.isEmpty { name = t }
                 thumb = YTRendererParser.bestThumbnail(hdr["thumbnail"] as? [String: Any])
             }
             if let hdr = node["musicImmersiveHeaderRenderer"] as? [String: Any] {
-                let t = YTRendererParser.runsText(hdr["title"] as? [String: Any])
+                let t = YTRendererParser.runsText(hdr["title"] as? [String: Any]) ?? ""
                 if !t.isEmpty { name = t }
                 thumb = YTRendererParser.bestThumbnail(hdr["thumbnail"] as? [String: Any])
             }
@@ -405,13 +405,13 @@ public final class InnerTubeClient {
         if let continuation { body["continuation"] = continuation }
         else if let playlistId { body["playlistId"] = playlistId }
         else if let videoId { body["videoId"] = videoId }
-        let obj = try await post(endpoint: "next", client: .webRemix, body: body)
+        let obj = try await post(endpoint: "next", client: YTClients.webRemix, body: body)
         return YTRendererParser.parseNext(obj)
     }
 
     public func getQueue(videoIds: [String]) async throws -> [MediaSong] {
         guard !videoIds.isEmpty else { return [] }
-        let obj = try await post(endpoint: "get_queue", client: .webRemix,
+        let obj = try await post(endpoint: "get_queue", client: YTClients.webRemix,
                                  body: ["videoIds": videoIds])
         var out: [MediaSong] = []
         YTJSONWalk.visit(obj) { _, node in
@@ -460,7 +460,7 @@ public final class InnerTubeClient {
             } catch {
                 lastError = error
                 clientBackoffUntil[client.key] = Date().addingTimeInterval(10 * 60) // Android: 10 min backoff
-                if let e = error as? InnerTubeError, e == .botCheck {
+                if case .botCheck = error as? InnerTubeError {
                     // Auth repair: drop login context once and keep trying.
                     continue
                 }
@@ -556,14 +556,14 @@ public final class InnerTubeClient {
 
     public func likeVideo(_ videoId: String, like: Bool) async throws {
         let endpoint = like ? "like/like" : "like/removelike"
-        _ = try await post(endpoint: endpoint, client: .webRemix, body: ["target": ["videoId": videoId]])
+        _ = try await post(endpoint: endpoint, client: YTClients.webRemix, body: ["target": ["videoId": videoId]])
     }
     public func subscribe(_ channelId: String, _ subscribe: Bool) async throws {
         let endpoint = subscribe ? "subscription/subscribe" : "subscription/unsubscribe"
-        _ = try await post(endpoint: endpoint, client: .webRemix, body: ["channelIds": [channelId]])
+        _ = try await post(endpoint: endpoint, client: YTClients.webRemix, body: ["channelIds": [channelId]])
     }
     public func addToPlaylist(_ playlistId: String, videoId: String) async throws {
-        _ = try await post(endpoint: "browse/edit_playlist", client: .webRemix, body: [
+        _ = try await post(endpoint: "browse/edit_playlist", client: YTClients.webRemix, body: [
             "playlistId": playlistId, "actions": [["addedVideoId": videoId, "action": "ACTION_ADD_VIDEO"]],
         ])
     }
@@ -576,7 +576,7 @@ public final class InnerTubeClient {
         return YTRendererParser.parseSections(obj)
     }
     public func accountMenu() async throws -> (name: String?, email: String?) {
-        let obj = try await post(endpoint: "account/account_menu", client: .webRemix, body: [:])
+        let obj = try await post(endpoint: "account/account_menu", client: YTClients.webRemix, body: [:])
         var name: String?; var email: String?
         YTJSONWalk.visit(obj) { _, node in
             if let runs = node["accountName"] as? [String: Any] { name = YTRendererParser.runsText(runs) }
@@ -620,7 +620,7 @@ public final class InnerTubeClient {
     }
 
     public func transcript(videoId: String) async throws -> [LyricLine] {
-        let obj = try await post(endpoint: "get_transcript", client: .webRemix, body: ["videoId": videoId])
+        let obj = try await post(endpoint: "get_transcript", client: YTClients.webRemix, body: ["videoId": videoId])
         var cues: [LyricLine] = []
         YTJSONWalk.visit(obj) { _, node in
             if let t = node["transcriptSegment"] as? [String: Any] {
@@ -886,7 +886,7 @@ public enum YTRendererParser {
             if let th = dict["thumbnail"] as? [String: Any] { consider(th) }
             if let ms = dict["musicThumbnailRenderer"] as? [String: Any], let th = ms["thumbnail"] as? [String: Any] { consider(th) }
         }
-        return best?.url.flatMap(URL.init(string:))
+        return best?.url.flatMap { URL(string: $0) }
     }
 
     public static func findVideoId(in dict: [String: Any]) -> String? {
@@ -1007,8 +1007,9 @@ public enum YTRendererParser {
     public static func songFromPanelRenderer(_ item: [String: Any]) -> MediaSong? {
         guard let videoId = item["videoId"] as? String else { return nil }
         let title = runsText(item["title"] as? [String: Any]) ?? "Unknown"
-        let lengthText = item["length"] as? [String: Any].flatMap { $0["simpleText"] as? String }
-            ?? item["lengthText"] as? String
+        var lengthText: String?
+        if let len = item["length"] as? [String: Any] { lengthText = len["simpleText"] as? String }
+        if lengthText == nil { lengthText = item["lengthText"] as? String }
         let artists = artistRuns((item["longBylineText"] as? [String: Any])?["runs"] as? [[String: Any]] ?? [])
         return MediaSong(id: videoId, title: title, artists: artists,
                          durationSec: parseLengthSec(lengthText), thumbnailURL: bestThumbnail(item))
