@@ -61,7 +61,10 @@ jobs:
         run: python3 tools/gen_xcodeproj.py
 
       - name: Build for simulator (unsigned, CI only)
+        # NOTE: no `| xcpretty` — piping masked a real "Unable to read project"
+        # failure behind a green check. Fail loudly with the log tail instead.
         run: |
+          set -o pipefail
           xcodebuild build \
             -project MoodifyiOS.xcodeproj \
             -scheme MoodifyiOS \
@@ -69,13 +72,9 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            | xcpretty || xcodebuild build \
-            -project MoodifyiOS.xcodeproj \
-            -scheme MoodifyiOS \
-            -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY=""
+            > build.log 2>&1 || { echo "=== xcodebuild failed; tail of build.log ==="; tail -n 250 build.log; exit 1; }
+          grep -E "BUILD SUCCEEDED" build.log
+          tail -n 20 build.log
 
       - name: Run unit tests (if test target present)
         run: |

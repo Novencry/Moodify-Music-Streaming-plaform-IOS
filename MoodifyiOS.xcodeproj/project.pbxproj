@@ -92,7 +92,7 @@
 		AF382FFD93ADF1E07B614995 /* SettingsIntegrations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsIntegrations.swift; sourceTree = "<group>"; };
 		C7AF2FBE1D6FF847ED8D8510 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		D546437591B9FE50C4D0D6FA /* StatsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsViews.swift; sourceTree = "<group>"; };
-		EB87C229E3579A5B5DB81156 /* Secrets.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = ../Config/Secrets.xcconfig; sourceTree = "<group>"; };
+		EB87C229E3579A5B5DB81156 /* Secrets.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "../Config/Secrets.xcconfig"; sourceTree = "<group>"; };
 		1583DF17F78809487143ED37 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -114,7 +114,6 @@
 				AB9A49DF08E49806164F25AC /* App */,
 				30C4448A2DD76798FF4C3BBA /* Core */,
 				113A80EF0F4C1AFE9313F325 /* Features */,
-				013F72115F007BFD2A84895E /* Assets.xcassets */,
 				EB87C229E3579A5B5DB81156 /* Secrets.xcconfig */,
 				1583DF17F78809487143ED37 /* Info.plist */,
 			);
@@ -459,7 +458,7 @@
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				GCC_PREPROCESSOR_DEFINITIONS = ("$(inherited)", DEBUG=1);
+				GCC_PREPROCESSOR_DEFINITIONS = ("$(inherited)", "DEBUG=1");
 			};
 			name = Debug;
 		};

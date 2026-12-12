@@ -123,8 +123,10 @@ def main():
         root_children.append((uid("file", f"MoodifyiOS/{f}"), f))
     for d in sorted(tree["_dirs"]):
         root_children.append((uid("group", f"MoodifyiOS/{d}"), d))
-    if any(r.endswith("Assets.xcassets") for r in files):
-        root_children.append((uid("file", "MoodifyiOS/Assets.xcassets"), "Assets.xcassets"))
+    # Assets.xcassets is already included via tree["_files"] — do not append again
+    # (a duplicated child reference makes Xcode reject the project as damaged).
+    _seen = set()
+    root_children = [c for c in root_children if not (c[0] in _seen or _seen.add(c[0]))]
 
     def q(s):
         return f'"{s}"' if (" " in s or "/" in s) else s
@@ -146,7 +148,7 @@ def main():
     has_secrets = os.path.exists(os.path.join(ROOT, "Config", "Secrets.xcconfig"))
     if has_secrets:
         sid = uid("file", "../Config/Secrets.xcconfig")
-        file_refs.append(f'\t\t{sid} /* Secrets.xcconfig */ = {{isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = ../Config/Secrets.xcconfig; sourceTree = "<group>"; }};')
+        file_refs.append(f'\t\t{sid} /* Secrets.xcconfig */ = {{isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "../Config/Secrets.xcconfig"; sourceTree = "<group>"; }};')
         root_children.append((sid, "Secrets.xcconfig"))
 
     lines.append("/* Begin PBXFileReference section */")
@@ -272,7 +274,7 @@ def main():
         lines.append("\t\t\t\tSWIFT_VERSION = 5.0;")
         lines.append("\t\t\t\tTARGETED_DEVICE_FAMILY = \"1,2\";")
         if defs:
-            lines.append(f"\t\t\t\tGCC_PREPROCESSOR_DEFINITIONS = (\"$(inherited)\", {defs});")
+            lines.append(f"\t\t\t\tGCC_PREPROCESSOR_DEFINITIONS = (\"$(inherited)\", \"{defs}\");")
         lines.append("\t\t\t};")
         lines.append(f"\t\t\tname = {cname};")
         lines.append("\t\t};")
@@ -338,7 +340,72 @@ def main():
     out = "\n".join(lines) + "\n"
     with open(os.path.join(PROJECT, "project.pbxproj"), "w", encoding="utf-8", newline="\n") as f:
         f.write(out)
-    print(f"Wrote {len(files)} files -> MoodifyiOS.xcodeproj/project.pbxproj")
+
+    # Shared scheme — xcodebuild -scheme requires it (not auto-created in CI).
+    scheme_dir = os.path.join(PROJECT, "xcshareddata", "xcschemes")
+    os.makedirs(scheme_dir, exist_ok=True)
+    target_id = uid('target', TARGET_NAME)
+    scheme = f'''<?xml version="1.0" encoding="UTF-8"?>
+<Scheme
+   LastUpgradeVersion = "1600"
+   version = "1.7">
+   <BuildAction
+      parallelizeBuildables = "YES"
+      buildImplicitDependencies = "YES">
+      <BuildActionEntries>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "YES"
+            buildForProfiling = "YES"
+            buildForArchiving = "YES"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "{target_id}"
+               BuildableName = "MoodifyiOS.app"
+               BlueprintName = "MoodifyiOS"
+               ReferencedContainer = "container:MoodifyiOS.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+      </BuildActionEntries>
+   </BuildAction>
+   <TestAction
+      buildConfiguration = "Debug"
+      selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
+      selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
+      shouldUseLaunchSchemeArgsEnv = "YES"
+      shouldAutocreateTestPlan = "YES">
+   </TestAction>
+   <LaunchAction
+      buildConfiguration = "Debug"
+      selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
+      selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
+      launchStyle = "0"
+      useCustomWorkingDirectory = "NO"
+      ignoresPersistentStateOnLaunch = "NO"
+      debugDocumentVersioning = "YES"
+      debugServiceExtension = "internal"
+      allowLocationSimulation = "YES">
+   </LaunchAction>
+   <ProfileAction
+      buildConfiguration = "Release"
+      shouldUseLaunchSchemeArgsEnv = "YES"
+      savedToolIdentifier = ""
+      useCustomWorkingDirectory = "NO"
+      debugDocumentVersioning = "YES">
+   </ProfileAction>
+   <AnalyzeAction
+      buildConfiguration = "Debug">
+   </AnalyzeAction>
+   <ArchiveAction
+      buildConfiguration = "Release"
+      revealArchiveInOrganizer = "YES">
+   </ArchiveAction>
+</Scheme>
+'''
+    with open(os.path.join(scheme_dir, "MoodifyiOS.xcscheme"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(scheme)
+    print(f"Wrote {len(files)} files -> MoodifyiOS.xcodeproj/project.pbxproj (+ shared scheme)")
     return 0
 
 
