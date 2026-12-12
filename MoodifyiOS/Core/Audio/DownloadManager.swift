@@ -131,7 +131,7 @@ public final class DownloadManager: ObservableObject {
 
     public func clearAllDownloads() {
         let dir = Self.downloadsDirectory()
-        if let files = try? FileManager.default.contentsOfDirectory(at: dir) {
+        if let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) {
             for f in files { try? FileManager.default.removeItem(at: f) }
         }
         for s in library.downloadedSongs() { s.downloadedFileName = nil }
@@ -199,7 +199,7 @@ final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unchecked S
         Task { @MainActor in manager.updateProgress(songID: sid, fraction: frac) }
     }
     var _register: ((Int, String) -> Void)? { { id, sid in
-        lock.lock(); taskSongIDs[id] = sid; lock.unlock()
+        self.lock.lock(); self.taskSongIDs[id] = sid; self.lock.unlock()
     } }
 }
 

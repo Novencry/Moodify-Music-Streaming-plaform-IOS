@@ -513,7 +513,7 @@ public struct ModulesSettingsView: View {
                             .font(.system(size: 20))
                             .foregroundStyle(env.themeState.accent)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(module.name).font(.system(size: 16, weight: .semibold))
+                            Text(module.manifest.name).font(.system(size: 16, weight: .semibold))
                             Text("v\(module.version) · \(module.id)").font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
@@ -559,7 +559,7 @@ public struct ModulesSettingsView: View {
         do {
             let data = try Data(contentsOf: url)
             let installed = try env.modules.install(zipData: data)
-            installMessage = "Installed \(installed.name) v\(installed.version)"
+            installMessage = "Installed \(installed.manifest.name) v\(installed.manifest.version)"
         } catch {
             installMessage = error.localizedDescription
         }
@@ -594,7 +594,7 @@ public struct ModuleDetailSheet: View {
                     }
                 }
             }
-            .navigationTitle(module.name)
+            .navigationTitle(module.manifest.name)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

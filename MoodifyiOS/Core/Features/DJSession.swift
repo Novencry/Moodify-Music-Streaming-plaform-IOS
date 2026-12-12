@@ -80,7 +80,8 @@ public final class DJService: ObservableObject {
 
     /// Call when a DJ set is abandoned/switched quickly.
     public func noteSetAbandoned() {
-        guard let since = activeSince, let raw = activeThemeRaw, !raw.isEmpty else { return }
+        guard let since = activeSince, !activeThemeRaw.isEmpty else { return }
+        let raw = activeThemeRaw
         if Date().timeIntervalSince(since) < 45 {
             var counts = skippedThemes
             counts[raw, default: 0] += 1

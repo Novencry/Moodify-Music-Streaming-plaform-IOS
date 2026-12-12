@@ -166,7 +166,7 @@ public final class AppEnvironment: ObservableObject {
         audio.$positionSec
             .sink { [weak self] pos in
                 guard let self else { return }
-                Task { await scrobbleTimer.tick(positionSec: pos, isPlaying: audio.isPlaying, durationSec: audio.durationSec) }
+                Task { await self.scrobbleTimer.tick(positionSec: pos, isPlaying: self.audio.isPlaying, durationSec: self.audio.durationSec) }
             }
             .store(in: &cancellables)
         // Theme follows playing artwork (dynamic color, default ON)

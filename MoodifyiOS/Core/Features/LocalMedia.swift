@@ -96,17 +96,18 @@ public final class LocalMediaService: ObservableObject {
         func stringValue(_ key: AVMetadataKey) -> String? {
             metadata.first(where: { $0.commonKey == key })?.stringValue
         }
-        let title = stringValue(.title) ?? url.deletingPathExtension().lastPathComponent
-        let artistName = stringValue(.artist) ?? stringValue(.creator) ?? "Unknown Artist"
-        let albumTitle = stringValue(.albumName)
+        let title = stringValue(.commonKeyTitle) ?? url.deletingPathExtension().lastPathComponent
+        let artistName = stringValue(.commonKeyArtist) ?? stringValue(.commonKeyCreator) ?? "Unknown Artist"
+        let albumTitle = stringValue(.commonKeyAlbumName)
         let durationSec: Int? = {
-            guard let d = asset.duration.seconds, d.isFinite, d > 0 else { return nil }
+            let d = asset.duration.seconds
+            guard d.isFinite, d > 0 else { return nil }
             return Int(d)
         }()
         if let durationSec, minDurationSeconds > 0, durationSec < minDurationSeconds { return nil }
 
         var artwork: UIImage?
-        if let item = metadata.first(where: { $0.commonKey == .artwork }),
+        if let item = metadata.first(where: { $0.commonKey == .commonKeyArtwork }),
            let data = item.dataValue, let img = UIImage(data: data) {
             artwork = img
         }

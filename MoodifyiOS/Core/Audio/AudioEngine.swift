@@ -345,7 +345,7 @@ public final class AudioEngine: ObservableObject {
             }
             let asset: AVURLAsset
             if let headers = streamHeaders(stream) {
-                asset = AVURLAsset(url: stream.url, options: [AVURLAssetHTTPHeaderFieldsKey: headers])
+                asset = AVURLAsset(url: stream.url, options: ["AVURLAssetHTTPHeaderFieldsKey": headers])
             } else {
                 asset = AVURLAsset(url: stream.url)
             }
@@ -389,7 +389,8 @@ public final class AudioEngine: ObservableObject {
         if let file = song.downloadedFileName {
             let url = DownloadManager.downloadsDirectory().appendingPathComponent(file)
             if FileManager.default.fileExists(atPath: url.path) {
-                return ResolvedStream(url: url, mimeType: file.pathExtension.isEmpty ? nil : "audio/\(file.pathExtension)")
+                let ext = (file as NSString).pathExtension
+                return ResolvedStream(url: url, mimeType: ext.isEmpty ? nil : "audio/\(ext)")
             }
         }
         if song.source == .local, let path = song.id.hasPrefix("/") ? song.id : nil {
@@ -449,7 +450,7 @@ public final class AudioEngine: ObservableObject {
             } catch { errorMessage = error.localizedDescription }
         }
         pause()
-        player.seek(to: .zero)
+        _ = await player.seek(to: .zero)
     }
 
     // MARK: - Crossfade (second AVPlayer)
@@ -587,7 +588,7 @@ public final class AudioEngine: ObservableObject {
             MPMediaItemPropertyPlaybackDuration: durationSec > 0 ? durationSec : Double(song.durationSec ?? 0),
             MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? Double(player.rate) : 0.0,
             MPNowPlayingInfoPropertyIsLiveStream: song.source == .radio,
-            MPMediaItemPropertyMediaType: song.isVideo ? MPMediaItemMediaType.video.rawValue : MPMediaItemMediaType.music.rawValue,
+            MPMediaItemPropertyMediaType: song.isVideo ? MPMediaItem.MediaType.video.rawValue : MPMediaItem.MediaType.music.rawValue,
         ]
         if let album = song.album?.title, !album.isEmpty { info[MPMediaItemPropertyAlbumTitle] = album }
         if let img = artworkImage {
@@ -656,8 +657,6 @@ public final class AudioEngine: ObservableObject {
             Task { @MainActor in self.setShuffle(e.shuffleType != .off) }
             return .success
         }
-        cc.enableShuffleCommand.isEnabled = false
-        cc.disableShuffleCommand.isEnabled = false
         cc.ratingCommand.isEnabled = false
         cc.seekForwardCommand.isEnabled = false
         cc.seekBackwardCommand.isEnabled = false

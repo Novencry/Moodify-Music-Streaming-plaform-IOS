@@ -285,7 +285,7 @@ public final class CatalogClients {
     }
 
     /// SpotifyMapper-style scoring: bigram similarity + duration, conflicts rejected.
-    public static func bestMatch(track: CatalogTrack, candidates: [MediaSong], threshold: Double = 0.35) -> MediaSong? {
+    nonisolated public static func bestMatch(track: CatalogTrack, candidates: [MediaSong], threshold: Double = 0.35) -> MediaSong? {
         var best: (song: MediaSong, score: Double)?
         for cand in candidates {
             if track.explicit != cand.explicit {
@@ -305,7 +305,7 @@ public final class CatalogClients {
         return best.song
     }
 
-    public static func similarity(_ a: String, _ b: String) -> Double {
+    nonisolated public static func similarity(_ a: String, _ b: String) -> Double {
         func norm(_ s: String) -> String {
             s.lowercased()
                 .components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }

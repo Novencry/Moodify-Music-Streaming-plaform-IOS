@@ -98,7 +98,7 @@ public final class MusicRecognitionService: ObservableObject {
             self.session = session
             session.delegate = delegate
             input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak session] buffer, _ in
-                session?.matchStreamingBuffer(buffer, at: buffer.timestamp)
+                session?.matchStreamingBuffer(buffer, at: AVAudioTime(sampleTime: buffer.audioTimeStamp.mSampleTime, atRate: buffer.format.sampleRate))
             }
             audioEngine = engine
             try AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .default, options: [])
@@ -163,11 +163,11 @@ final class RecognitionDelegate: NSObject, SHSessionDelegate, @unchecked Sendabl
         let result = RecognitionResult(
             title: mediaItem.title ?? "Unknown",
             artist: mediaItem.artist ?? "Unknown",
-            album: mediaItem.albumTitle,
+            album: mediaItem.subtitle,
             artworkURL: mediaItem.artworkURL,
-            appleMusicID: mediaItem.appleMusicCatalogID,
+            appleMusicID: mediaItem.appleMusicURL?.absoluteString,
             recognizedAt: Date(),
-            explicit: mediaItem.isExplicitContent)
+            explicit: false)
         onResult(result)
     }
     func session(_ session: SHSession, didNotFindMatchFor signature: SHSignature) {

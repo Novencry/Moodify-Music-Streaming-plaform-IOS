@@ -308,11 +308,11 @@ public final class ModuleManager: ObservableObject {
             guard !text.isEmpty else { return nil }
             switch format.lowercased() {
             case "lrc":
-                return LyricsResult(provider: "Module:\(module.name)", lines: LyricsService.parseLRC(text), isSynced: true)
+                return LyricsResult(provider: "Module:\(module.manifest.name)", lines: LyricsService.parseLRC(text), isSynced: true)
             case "ttml":
-                return LyricsResult(provider: "Module:\(module.name)", lines: LyricsService.parseTTML(text), isSynced: true)
+                return LyricsResult(provider: "Module:\(module.manifest.name)", lines: LyricsService.parseTTML(text), isSynced: true)
             default:
-                return LyricsResult(provider: "Module:\(module.name)", lines: LyricsService.plainToLines(text), plainText: text, isSynced: false)
+                return LyricsResult(provider: "Module:\(module.manifest.name)", lines: LyricsService.plainToLines(text), plainText: text, isSynced: false)
             }
         } catch { return nil }
     }
@@ -391,10 +391,9 @@ public final class ModuleRuntime: @unchecked Sendable {
         if value.isNumber { return value.toDouble() }
         if value.isString { return value.toString() }
         if value.isArray {
-            let count = value.toArray()?.count ?? 0
             var out: [Any] = []
-            for i in 0..<count {
-                if let el = Self.bridge(value.object(atIndexedSubscript: i)) { out.append(el) }
+            for el in value.toArray() ?? [] {
+                if let bridged = Self.bridgeAny(el) { out.append(bridged) }
             }
             return out
         }
@@ -418,6 +417,23 @@ public final class ModuleRuntime: @unchecked Sendable {
             return out
         }
         return value.toString()
+    }
+
+    static func bridgeAny(_ any: Any) -> Any? {
+        if let s = any as? String { return s }
+        if let n = any as? NSNumber { return n }
+        if let arr = any as? [Any] {
+            return arr.compactMap { Self.bridgeAny($0) }
+        }
+        if let dict = any as? [String: Any] {
+            var out: [String: Any] = [:]
+            for (k, v) in dict {
+                if let bridged = Self.bridgeAny(v) { out[k] = bridged }
+            }
+            return out
+        }
+        if any is NSNull { return nil }
+        return "\(any)"
     }
 
     private func installHostAPI(_ ctx: JSContext) {

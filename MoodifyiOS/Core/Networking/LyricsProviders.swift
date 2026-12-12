@@ -344,7 +344,7 @@ public final class LyricsService {
 
     // MARK: - Parsers
 
-    public static func parseLRC(_ lrc: String) -> [LyricLine] {
+    nonisolated public static func parseLRC(_ lrc: String) -> [LyricLine] {
         var lines: [LyricLine] = []
         let timeRegex = try! NSRegularExpression(pattern: #"\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]"#)
         for rawLine in lrc.components(separatedBy: .newlines) {
@@ -373,7 +373,7 @@ public final class LyricsService {
         return lines
     }
 
-    public static func parseTTML(_ ttml: String) -> [LyricLine] {
+    nonisolated public static func parseTTML(_ ttml: String) -> [LyricLine] {
         // Minimal TTML (BetterLyrics): <p begin="00:01.234" end="..."><span begin=..>word</span>…
         var lines: [LyricLine] = []
         let pRegex = try! NSRegularExpression(pattern: #"<p[^>]*begin="([^"]+)"(?:[^>]*end="([^"]+)")?[^>]*>(.*?)</p>"#, options: [.dotMatchesLineSeparators])
@@ -405,7 +405,7 @@ public final class LyricsService {
         return lines
     }
 
-    static func parseTTMLTime(_ s: String) -> Double {
+    nonisolated static func parseTTMLTime(_ s: String) -> Double {
         // "00:12.345" or "12.345s"
         var t = s.trimmingCharacters(in: .whitespaces)
         if t.hasSuffix("s") { t.removeLast() }
@@ -419,13 +419,13 @@ public final class LyricsService {
         return Double(t) ?? 0
     }
 
-    public static func plainToLines(_ text: String) -> [LyricLine] {
+    nonisolated public static func plainToLines(_ text: String) -> [LyricLine] {
         text.components(separatedBy: .newlines).enumerated().map { i, line in
             LyricLine(startSec: Double(i * 4), text: line)
         }.filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty || true }
     }
 
-    public static func similarity(_ a: String, _ b: String) -> Double {
+    nonisolated public static func similarity(_ a: String, _ b: String) -> Double {
         CatalogClients.similarity(a, b)
     }
 }
