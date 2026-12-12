@@ -5,10 +5,11 @@ Target: **sideload to a personal device**, built on a **cloud Mac / CI**
 (`.github/workflows/ios-ci.yml`, macOS-14). Minimum iOS 17 (SwiftData,
 ShazamKit). Bundle id `com.moodify.player` (changeable per signing team).
 
-> Honest status: this is the complete first-pass port — project, architecture,
-> all screens, services and settings are in place — but it has **not yet been
-> compiled** (no Mac/Xcode available where it was authored; CI compiles it).
-> Expect a first-build fix pass on the Mac for Swift/Xcode version nits.
+> Honest status: **compiles and builds green in CI** — GitHub Actions
+> `macos-15` run 49016542455 (commit `716772d`) produced `BUILD SUCCEEDED`
+> for the iOS Simulator target, with the built `MoodifyiOS.app` uploaded as
+> the `MoodifyiOS-simulator-app` artifact. Device runtime behaviour (actual
+> playback, signing, CarPlay) still needs a physical-device pass.
 > Items marked ⚠️ below are knowingly partial.
 
 ## Architecture mapping
