@@ -28,12 +28,19 @@ env:
 
 jobs:
   build:
-    runs-on: macos-14
+    # macos-14 images were retired by GitHub ("macos-14-arm64-us-default is
+    # not supported"); macos-15 (arm64, Xcode 16) is the current cloud Mac.
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
 
       - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_15.4.app || sudo xcode-select -s /Applications/Xcode.app
+        run: |
+          for app in /Applications/Xcode_16*.app /Applications/Xcode.app /Applications/Xcode_15*.app; do
+            if [ -e "$app" ]; then sudo xcode-select -s "$app"; echo "Selected $app"; break; fi
+          done
+          xcodebuild -version || true
+          ls /Applications | grep -i xcode || true
 
       - name: Write Secrets.xcconfig from GitHub secrets
         run: |
