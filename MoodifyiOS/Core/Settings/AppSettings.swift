@@ -124,7 +124,6 @@ public enum AIProviderKind: String, CaseIterable, Sendable {
 public final class AppSettings: ObservableObject {
     public static let shared = AppSettings()
     private let defaults: UserDefaults
-    private var observers: [NSObjectKeyValueObservation] = []
 
     // MARK: - helpers
     private func bool(_ key: String, _ def: Bool) -> Bool {

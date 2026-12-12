@@ -101,7 +101,7 @@ public final class AppEnvironment: ObservableObject {
         }
         audio.onTrackStarted = { [weak self] song in
             guard let self else { return }
-            Task { await scrobbleTimer.trackChanged(to: song) }
+            Task { await self.scrobbleTimer.trackChanged(to: song) }
             if settings.autoDownloadOnLike && library.isLiked(songID: song.id) {
                 downloads.enqueue(song)
             }
@@ -115,7 +115,7 @@ public final class AppEnvironment: ObservableObject {
                     let action = await modules.playbackErrorAction(module: module, song: song, error: error)
                     if action == "fallback" { break }
                     if action == "retry" {
-                        await audio.playAt(index: audio.currentIndex)
+                        await self.audio.playAt(index: self.audio.currentIndex)
                         break
                     }
                     if action == "fail" { break }

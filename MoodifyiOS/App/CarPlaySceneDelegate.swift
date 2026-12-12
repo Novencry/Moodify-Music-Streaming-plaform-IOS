@@ -102,8 +102,10 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate {
     }
 }
 
+@MainActor
 final class CarPlaySearchDelegate: NSObject, CPSearchTemplateDelegate {
-    func searchTemplate(_ searchTemplate: CPSearchTemplate, didSearchWith searchText: String) {
+    func searchTemplate(_ searchTemplate: CPSearchTemplate, updatedSearchText searchText: String,
+                        completionHandler: @escaping ([CPListItem]) -> Void) {
         Task { @MainActor in
             let env = AppEnvironment.shared
             let songs = (try? await env.innerTube.search(query: searchText, filter: .song).songs) ?? []
@@ -115,10 +117,13 @@ final class CarPlaySearchDelegate: NSObject, CPSearchTemplateDelegate {
                 }
                 return item
             }
-            searchTemplate.updateSearchResults(Array(items))
+            completionHandler(Array(items))
         }
     }
-    func searchTemplate(_ searchTemplate: CPSearchTemplate, selectedSearchResultAt index: Int) {
-        // Row selection is handled per-item above; kept for protocol completeness.
+
+    func searchTemplate(_ searchTemplate: CPSearchTemplate, selectedResult item: CPListItem,
+                        completionHandler: @escaping () -> Void) {
+        // Playback is handled by the item's handler; just complete.
+        completionHandler()
     }
 }
