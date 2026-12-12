@@ -36,7 +36,13 @@ public struct DiscordActivityPayload: Sendable {
 @MainActor
 public final class DiscordPresenceService: ObservableObject {
     public let settings: AppSettings
-    public let applicationId = "1471077862894207160"
+    public var applicationId: String {
+        if let v = Bundle.main.object(forInfoDictionaryKey: "DISCORD_APPLICATION_ID") as? String,
+           !v.trimmingCharacters(in: .whitespaces).isEmpty, !v.hasPrefix("$(") {
+            return v
+        }
+        return "1471077862894207160"
+    }
 
     /// OAuth helpers (DiscordOAuthRepository equivalent).
     public var authorizeURL: URL {

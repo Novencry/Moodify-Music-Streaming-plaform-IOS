@@ -92,6 +92,7 @@
 		AF382FFD93ADF1E07B614995 /* SettingsIntegrations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsIntegrations.swift; sourceTree = "<group>"; };
 		C7AF2FBE1D6FF847ED8D8510 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		D546437591B9FE50C4D0D6FA /* StatsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsViews.swift; sourceTree = "<group>"; };
+		EB87C229E3579A5B5DB81156 /* Secrets.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = ../Config/Secrets.xcconfig; sourceTree = "<group>"; };
 		1583DF17F78809487143ED37 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -114,6 +115,7 @@
 				30C4448A2DD76798FF4C3BBA /* Core */,
 				113A80EF0F4C1AFE9313F325 /* Features */,
 				013F72115F007BFD2A84895E /* Assets.xcassets */,
+				EB87C229E3579A5B5DB81156 /* Secrets.xcconfig */,
 				1583DF17F78809487143ED37 /* Info.plist */,
 			);
 			path = MoodifyiOS;
@@ -472,6 +474,7 @@
 		};
 		C0DEC0DE0000000000000005 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = EB87C229E3579A5B5DB81156 /* Secrets.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
@@ -493,6 +496,7 @@
 		};
 		C0DEC0DE0000000000000006 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = EB87C229E3579A5B5DB81156 /* Secrets.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;

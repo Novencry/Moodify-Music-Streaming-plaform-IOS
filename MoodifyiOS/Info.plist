@@ -6,6 +6,30 @@
 	<string>Moodify</string>
 	<key>CFBundleName</key>
 	<string>Moodify</string>
+	<key>LASTFM_API_KEY</key>
+	<string>$(LASTFM_API_KEY)</string>
+	<key>LASTFM_SECRET</key>
+	<string>$(LASTFM_SECRET)</string>
+	<key>JAMENDO_CLIENT_ID</key>
+	<string>$(JAMENDO_CLIENT_ID)</string>
+	<key>TOGETHER_BEARER_TOKEN</key>
+	<string>$(TOGETHER_BEARER_TOKEN)</string>
+	<key>DISCORD_APPLICATION_ID</key>
+	<string>$(DISCORD_APPLICATION_ID)</string>
+	<key>SPOTIFY_CLIENT_ID</key>
+	<string>$(SPOTIFY_CLIENT_ID)</string>
+	<key>GITHUB_OWNER</key>
+	<string>$(GITHUB_OWNER)</string>
+	<key>GITHUB_REPO</key>
+	<string>$(GITHUB_REPO)</string>
+	<key>AI_API_KEY</key>
+	<string>$(AI_API_KEY)</string>
+	<key>AI_ENDPOINT</key>
+	<string>$(AI_ENDPOINT)</string>
+	<key>AI_MODEL</key>
+	<string>$(AI_MODEL)</string>
+	<key>AI_PROVIDER</key>
+	<string>$(AI_PROVIDER)</string>
 	<key>UISupportedDevices</key>
 	<array>
 		<string>iPhone</string>

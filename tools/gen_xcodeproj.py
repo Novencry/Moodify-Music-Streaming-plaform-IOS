@@ -143,6 +143,12 @@ def main():
         lines.append(f"\t\t{bid} /* {name} in Sources */ = {{isa = PBXBuildFile; fileRef = {fid} /* {name} */; }};" if name.endswith(".swift") else f"\t\t{bid} /* {name} in Resources */ = {{isa = PBXBuildFile; fileRef = {fid} /* {name} */; }};")
     lines.append("/* End PBXBuildFile section */")
     lines.append("")
+    has_secrets = os.path.exists(os.path.join(ROOT, "Config", "Secrets.xcconfig"))
+    if has_secrets:
+        sid = uid("file", "../Config/Secrets.xcconfig")
+        file_refs.append(f'\t\t{sid} /* Secrets.xcconfig */ = {{isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = ../Config/Secrets.xcconfig; sourceTree = "<group>"; }};')
+        root_children.append((sid, "Secrets.xcconfig"))
+
     lines.append("/* Begin PBXFileReference section */")
     lines.extend(file_refs)
     lines.append(f'\t\t{uid("infoplist","")} /* Info.plist */ = {{isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; }};')
@@ -294,6 +300,8 @@ def main():
     ]:
         lines.append(f"\t\t{cid} /* {cname} */ = {{")
         lines.append("\t\t\tisa = XCBuildConfiguration;")
+        if has_secrets:
+            lines.append(f"\t\t\tbaseConfigurationReference = {uid('file', '../Config/Secrets.xcconfig')} /* Secrets.xcconfig */;")
         lines.append("\t\t\tbuildSettings = {")
         for s in target_build_settings:
             lines.append(f"\t\t\t\t{s}")

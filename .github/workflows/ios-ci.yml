@@ -6,6 +6,26 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Secrets (Settings → Secrets and variables → Actions) are injected as
+# build settings via Config/Secrets.xcconfig + Info.plist $(VAR) expansion.
+# Same keys as Moodify PC/Android. Safe keeping: values live only in
+# GitHub's encrypted secrets store — never in the repo.
+env:
+  LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+  LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+  JAMENDO_CLIENT_ID: ${{ secrets.JAMENDO_CLIENT_ID }}
+  TOGETHER_BEARER_TOKEN: ${{ secrets.TOGETHER_BEARER_TOKEN }}
+  DISCORD_APPLICATION_ID: ${{ secrets.DISCORD_APPLICATION_ID }}
+  SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
+  # GITHUB_* names are reserved by GitHub for secrets; these public identifiers
+  # (same as Moodify PC/Android updater defaults) are inlined instead.
+  GITHUB_OWNER: "Novencry"
+  GITHUB_REPO: "Moodify-Music-Streaming-plaform-Android"
+  AI_API_KEY: ${{ secrets.AI_API_KEY }}
+  AI_ENDPOINT: ${{ secrets.AI_ENDPOINT }}
+  AI_MODEL: ${{ secrets.AI_MODEL }}
+  AI_PROVIDER: ${{ secrets.AI_PROVIDER }}
+
 jobs:
   build:
     runs-on: macos-14
@@ -14,6 +34,21 @@ jobs:
 
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode_15.4.app || sudo xcode-select -s /Applications/Xcode.app
+
+      - name: Write Secrets.xcconfig from GitHub secrets
+        run: |
+          python3 - <<'PY'
+          import os
+          keys = ["LASTFM_API_KEY","LASTFM_SECRET","JAMENDO_CLIENT_ID","TOGETHER_BEARER_TOKEN",
+                  "DISCORD_APPLICATION_ID","SPOTIFY_CLIENT_ID","GITHUB_OWNER","GITHUB_REPO",
+                  "AI_API_KEY","AI_ENDPOINT","AI_MODEL","AI_PROVIDER"]
+          os.makedirs("Config", exist_ok=True)
+          with open("Config/Secrets.xcconfig", "w") as f:
+              for k in keys:
+                  v = os.environ.get(k, "").replace("\\", "\\\\").replace('"', '\\"')
+                  f.write(f'{k} = "{v}"\n')
+          print("[secrets] Secrets.xcconfig written from environment (values masked)")
+          PY
 
       - name: Regenerate Xcode project (keeps pbxproj in sync with sources)
         run: python3 tools/gen_xcodeproj.py

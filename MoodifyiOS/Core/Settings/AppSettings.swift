@@ -131,7 +131,19 @@ public final class AppSettings: ObservableObject {
         defaults.object(forKey: key) == nil ? def : defaults.bool(forKey: key)
     }
     private func setBool(_ v: Bool, _ key: String) { defaults.set(v, forKey: key) }
-    private func str(_ key: String, _ def: String) -> String { defaults.string(forKey: key) ?? def }
+    private func str(_ key: String, _ def: String) -> String {
+        if let v = defaults.string(forKey: key) { return v }
+        if let b = bundleValue(key), !b.isEmpty { return b }
+        return def
+    }
+    /// Build-time secrets injected via Info.plist `$(VAR)` (xcconfig / CI secrets).
+    /// Filters unexpanded `$(VAR)` literals and empties.
+    public func bundleValue(_ key: String) -> String? {
+        guard let v = Bundle.main.object(forInfoDictionaryKey: key) as? String else { return nil }
+        let t = v.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.isEmpty || t.hasPrefix("$(") { return nil }
+        return t
+    }
     private func setStr(_ v: String, _ key: String) { defaults.set(v, forKey: key) }
     private func num(_ key: String, _ def: Double) -> Double {
         defaults.object(forKey: key) == nil ? def : defaults.double(forKey: key)
@@ -239,6 +251,23 @@ public final class AppSettings: ObservableObject {
         accountEmail = str("accountEmail", "")
         lastBackupDateISO = str("lastBackupDate", "")
         scheduledBackupEnabled = bool("scheduledBackupEnabled", false)
+
+        // Build-time secrets (xcconfig / GitHub Actions secrets via Info.plist)
+        // fill in only where the user hasn't set a value in-app. This is how the
+        // same keys as Moodify PC/Android (e.g. Groq) reach the iOS build.
+        if aiApiKey.isEmpty { aiApiKey = bundleValue("AI_API_KEY") ?? "" }
+        if aiEndpoint.isEmpty { aiEndpoint = bundleValue("AI_ENDPOINT") ?? "" }
+        if aiModel.isEmpty { aiModel = bundleValue("AI_MODEL") ?? "" }
+        if defaults.object(forKey: "aiProvider") == nil, let p = bundleValue("AI_PROVIDER") {
+            switch p.lowercased() {
+            case "groq", "custom": aiProvider = .openAICompatible
+            case "gemini": aiProvider = .gemini
+            case "openrouter": aiProvider = .openRouter
+            case "chatgpt", "openai": aiProvider = .chatGPT
+            case "none": aiProvider = .none
+            default: break
+            }
+        }
     }
 
     // MARK: - Appearance
