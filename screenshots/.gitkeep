@@ -1,0 +1,10 @@
+Screenshots go here. None captured yet: iOS builds run on cloud-Mac CI
+(macos-15, build-only, never launches the app) and the port is authored
+on Windows with no simulator available.
+
+To capture: run the app in Xcode (iPhone simulator, iOS 17+) or on a
+device, then save captures with these names and uncomment the gallery
+in README.md (Screenshots section):
+
+  01-home.png      02-player.png     03-lyrics.png
+  04-library.png   05-settings.png
