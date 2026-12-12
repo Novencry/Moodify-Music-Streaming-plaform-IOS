@@ -93,6 +93,7 @@
 		C7AF2FBE1D6FF847ED8D8510 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		D546437591B9FE50C4D0D6FA /* StatsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsViews.swift; sourceTree = "<group>"; };
 		EB87C229E3579A5B5DB81156 /* Secrets.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "../Config/Secrets.xcconfig"; sourceTree = "<group>"; };
+		7BAC717119BE38895714B3C9 /* MoodifyiOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MoodifyiOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		1583DF17F78809487143ED37 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -357,7 +358,7 @@
 			);
 			name = MoodifyiOS;
 			productName = MoodifyiOS;
-			productReference = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MoodifyiOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+			productReference = 7BAC717119BE38895714B3C9 /* MoodifyiOS.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */

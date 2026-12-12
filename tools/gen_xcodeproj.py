@@ -153,6 +153,10 @@ def main():
 
     lines.append("/* Begin PBXFileReference section */")
     lines.extend(file_refs)
+    # Product reference must be a real PBXFileReference object referenced by ID.
+    # An inline dictionary here crashes Xcode 16's project parser
+    # (-[__NSDictionaryM setContainer:] unrecognized selector / "project is damaged").
+    lines.append(f'\t\t{uid("file", "MoodifyiOS.app")} /* MoodifyiOS.app */ = {{isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MoodifyiOS.app; sourceTree = BUILT_PRODUCTS_DIR; }};')
     lines.append(f'\t\t{uid("infoplist","")} /* Info.plist */ = {{isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; }};')
     lines.append("/* End PBXFileReference section */")
     lines.append("")
@@ -202,7 +206,7 @@ def main():
     lines.append("\t\t\t);")
     lines.append("\t\t\tname = MoodifyiOS;")
     lines.append("\t\t\tproductName = MoodifyiOS;")
-    lines.append('\t\t\tproductReference = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MoodifyiOS.app; sourceTree = BUILT_PRODUCTS_DIR; };')
+    lines.append(f'\t\t\tproductReference = {uid("file", "MoodifyiOS.app")} /* MoodifyiOS.app */;')
     lines.append("\t\t\tproductType = \"com.apple.product-type.application\";")
     lines.append("\t\t};")
     lines.append("/* End PBXNativeTarget section */")
