@@ -5,6 +5,7 @@
 // Play/Shuffle/Download-all/overflow actions, song list with download state.
 
 import SwiftUI
+import UniformTypeIdentifiers
 
 public struct ImmersiveHeader: View {
     public var artworkURL: URL?

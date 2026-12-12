@@ -706,8 +706,10 @@ public struct TogetherView: View {
             Button {
                 Task { await join(code: joinCode) }
             } label: {
-                if isWorking { ProgressView().controlSize(.small) } else { Text("Join with code") }
-                    .frame(maxWidth: .infinity)
+                Group {
+                    if isWorking { ProgressView().controlSize(.small) } else { Text("Join with code") }
+                }
+                .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent).tint(env.themeState.accent)
             .disabled(joinCode.isEmpty || isWorking)
