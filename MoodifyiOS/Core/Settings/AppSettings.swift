@@ -135,14 +135,32 @@ public final class AppSettings: ObservableObject {
         if let b = bundleValue(key), !b.isEmpty { return b }
         return def
     }
-    /// Build-time secrets injected via Info.plist `$(VAR)` (xcconfig / CI secrets).
-    /// Filters unexpanded `$(VAR)` literals and empties.
-    public func bundleValue(_ key: String) -> String? {
+
+    // Static loaders used during init (calling instance methods on self before
+    // all stored properties are initialized is an error in Swift).
+    private static func storedBool(_ defaults: UserDefaults, _ key: String, _ def: Bool) -> Bool {
+        defaults.object(forKey: key) == nil ? def : defaults.bool(forKey: key)
+    }
+    private static func storedStr(_ defaults: UserDefaults, _ key: String, _ def: String) -> String {
+        if let v = defaults.string(forKey: key) { return v }
+        if let b = bundleValueStatic(key), !b.isEmpty { return b }
+        return def
+    }
+    private static func storedNum(_ defaults: UserDefaults, _ key: String, _ def: Double) -> Double {
+        defaults.object(forKey: key) == nil ? def : defaults.double(forKey: key)
+    }
+    private static func storedInt(_ defaults: UserDefaults, _ key: String, _ def: Int) -> Int {
+        defaults.object(forKey: key) == nil ? def : defaults.integer(forKey: key)
+    }
+    public static func bundleValueStatic(_ key: String) -> String? {
         guard let v = Bundle.main.object(forInfoDictionaryKey: key) as? String else { return nil }
         let t = v.trimmingCharacters(in: .whitespacesAndNewlines)
         if t.isEmpty || t.hasPrefix("$(") { return nil }
         return t
     }
+    /// Build-time secrets injected via Info.plist `$(VAR)` (xcconfig / CI secrets).
+    /// Filters unexpanded `$(VAR)` literals and empties.
+    public func bundleValue(_ key: String) -> String? { Self.bundleValueStatic(key) }
     private func setStr(_ v: String, _ key: String) { defaults.set(v, forKey: key) }
     private func num(_ key: String, _ def: Double) -> Double {
         defaults.object(forKey: key) == nil ? def : defaults.double(forKey: key)
@@ -156,108 +174,108 @@ public final class AppSettings: ObservableObject {
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         // Load eagerly so @Published initial values are correct.
-        darkMode = DarkModePref(rawValue: str("darkMode", DarkModePref.on.rawValue)) ?? .on
-        pureBlack = bool("pureBlack", false)
-        dynamicTheme = bool("dynamicTheme", true)
-        customThemeColorHex = str("customThemeColor", "#FA2D48")
-        accentColorHex = str("accentColorHex", "#FA2D48")
-        disableAnimations = bool("disableAnimations", false)
-        enableHaptics = bool("enableHapticFeedback", true)
-        showHomeChips = bool("showHomeChips", true)
-        playerDesignStyle = PlayerDesignStyle(rawValue: str("playerDesignStyle", PlayerDesignStyle.v4.rawValue)) ?? .v4
-        playerBackgroundStyle = PlayerBackgroundStyle(rawValue: str("playerBackgroundStyle", PlayerBackgroundStyle.blurGradient.rawValue)) ?? .blurGradient
-        miniPlayerBackgroundStyle = MiniPlayerBackgroundStyle(rawValue: str("miniPlayerBackgroundStyle", MiniPlayerBackgroundStyle.glass.rawValue)) ?? .glass
-        navigationBarBackgroundStyle = NavigationBarBackgroundStyle(rawValue: str("navigationBarBackgroundStyle", NavigationBarBackgroundStyle.glass.rawValue)) ?? .glass
-        navigationBarMode = NavigationBarMode(rawValue: str("navigationBarMode", NavigationBarMode.connected.rawValue)) ?? .connected
-        sliderStyle = SliderStylePref(rawValue: str("sliderStyle", SliderStylePref.standard.rawValue)) ?? .standard
-        blurRadius = num("blurRadius", 48)
-        backdropBlurAmount = int("backdropBlurAmount", 60)
-        disableBlur = bool("disableBlur", false)
-        showPlayerVolumeBar = bool("showPlayerVolumeBar", false)
-        hidePlayerThumbnail = bool("hidePlayerThumbnail", false)
-        cropThumbnailToSquare = bool("cropThumbnailToSquare", true)
-        thumbnailCornerRadius = num("thumbnailCornerRadius", 16)
-        swipeToSong = bool("SwipeToSong", true)
-        swipeSensitivity = num("swipeSensitivity", 0.73)
-        defaultOpenTab = str("defaultOpenTab", "home")
-        gridItemSize = str("gridItemSize", "medium")
+        darkMode = DarkModePref(rawValue: Self.storedStr(defaults, "darkMode", DarkModePref.on.rawValue)) ?? .on
+        pureBlack = Self.storedBool(defaults, "pureBlack", false)
+        dynamicTheme = Self.storedBool(defaults, "dynamicTheme", true)
+        customThemeColorHex = Self.storedStr(defaults, "customThemeColor", "#FA2D48")
+        accentColorHex = Self.storedStr(defaults, "accentColorHex", "#FA2D48")
+        disableAnimations = Self.storedBool(defaults, "disableAnimations", false)
+        enableHaptics = Self.storedBool(defaults, "enableHapticFeedback", true)
+        showHomeChips = Self.storedBool(defaults, "showHomeChips", true)
+        playerDesignStyle = PlayerDesignStyle(rawValue: Self.storedStr(defaults, "playerDesignStyle", PlayerDesignStyle.v4.rawValue)) ?? .v4
+        playerBackgroundStyle = PlayerBackgroundStyle(rawValue: Self.storedStr(defaults, "playerBackgroundStyle", PlayerBackgroundStyle.blurGradient.rawValue)) ?? .blurGradient
+        miniPlayerBackgroundStyle = MiniPlayerBackgroundStyle(rawValue: Self.storedStr(defaults, "miniPlayerBackgroundStyle", MiniPlayerBackgroundStyle.glass.rawValue)) ?? .glass
+        navigationBarBackgroundStyle = NavigationBarBackgroundStyle(rawValue: Self.storedStr(defaults, "navigationBarBackgroundStyle", NavigationBarBackgroundStyle.glass.rawValue)) ?? .glass
+        navigationBarMode = NavigationBarMode(rawValue: Self.storedStr(defaults, "navigationBarMode", NavigationBarMode.connected.rawValue)) ?? .connected
+        sliderStyle = SliderStylePref(rawValue: Self.storedStr(defaults, "sliderStyle", SliderStylePref.standard.rawValue)) ?? .standard
+        blurRadius = Self.storedNum(defaults, "blurRadius", 48)
+        backdropBlurAmount = Self.storedInt(defaults, "backdropBlurAmount", 60)
+        disableBlur = Self.storedBool(defaults, "disableBlur", false)
+        showPlayerVolumeBar = Self.storedBool(defaults, "showPlayerVolumeBar", false)
+        hidePlayerThumbnail = Self.storedBool(defaults, "hidePlayerThumbnail", false)
+        cropThumbnailToSquare = Self.storedBool(defaults, "cropThumbnailToSquare", true)
+        thumbnailCornerRadius = Self.storedNum(defaults, "thumbnailCornerRadius", 16)
+        swipeToSong = Self.storedBool(defaults, "SwipeToSong", true)
+        swipeSensitivity = Self.storedNum(defaults, "swipeSensitivity", 0.73)
+        defaultOpenTab = Self.storedStr(defaults, "defaultOpenTab", "home")
+        gridItemSize = Self.storedStr(defaults, "gridItemSize", "medium")
 
-        audioQuality = AudioQuality(rawValue: str("audioQuality", AudioQuality.auto.rawValue)) ?? .auto
-        persistentQueue = bool("persistentQueue", true)
-        preloadNext = bool("preloadNext", true)
-        skipSilence = bool("skipSilence", false)
-        normalizeAudio = bool("normalizeAudio", true)     // loudnorm-equivalent toggle
-        crossfadeEnabled = bool("crossfadeEnabled", false)
-        crossfadeSeconds = num("crossfadeDuration", 5)
-        pauseOnDeviceMute = bool("pauseOnDeviceMute", false)
-        autoDownloadOnLike = bool("autoDownloadOnLike", false)
-        autoSkipOnError = bool("autoSkipOnError", true)
-        sleepTimerDefaultMinutes = int("sleepTimerDefaultMinutes", 0)
-        historyDurationSeconds = int("historyDuration", 30)
-        sponsorBlockEnabled = bool("sponsorBlockEnabled", true)
-        sponsorBlockCategories = str("sponsorBlockCategories", "sponsor,intro,outro,selfpromo")
-        lowDataMode = bool("lowDataMode", false)
+        audioQuality = AudioQuality(rawValue: Self.storedStr(defaults, "audioQuality", AudioQuality.auto.rawValue)) ?? .auto
+        persistentQueue = Self.storedBool(defaults, "persistentQueue", true)
+        preloadNext = Self.storedBool(defaults, "preloadNext", true)
+        skipSilence = Self.storedBool(defaults, "skipSilence", false)
+        normalizeAudio = Self.storedBool(defaults, "normalizeAudio", true)     // loudnorm-equivalent toggle
+        crossfadeEnabled = Self.storedBool(defaults, "crossfadeEnabled", false)
+        crossfadeSeconds = Self.storedNum(defaults, "crossfadeDuration", 5)
+        pauseOnDeviceMute = Self.storedBool(defaults, "pauseOnDeviceMute", false)
+        autoDownloadOnLike = Self.storedBool(defaults, "autoDownloadOnLike", false)
+        autoSkipOnError = Self.storedBool(defaults, "autoSkipOnError", true)
+        sleepTimerDefaultMinutes = Self.storedInt(defaults, "sleepTimerDefaultMinutes", 0)
+        historyDurationSeconds = Self.storedInt(defaults, "historyDuration", 30)
+        sponsorBlockEnabled = Self.storedBool(defaults, "sponsorBlockEnabled", true)
+        sponsorBlockCategories = Self.storedStr(defaults, "sponsorBlockCategories", "sponsor,intro,outro,selfpromo")
+        lowDataMode = Self.storedBool(defaults, "lowDataMode", false)
 
-        lyricsMode = LyricsRenderMode(rawValue: str("lyricsMode", LyricsRenderMode.enhanced.rawValue)) ?? .enhanced
-        lyricsProviderOrder = str("lyricsProviderOrder", "betterlyrics,lrclib,kugou,simpmusic,unison,paxsenix,binimum,megalobiz,youlyplus,lrcred,lyricsovh")
-        enableBetterLyrics = bool("enableBetterLyrics", true)
-        enableLrcLib = bool("enableLrclib", true)
-        enableKugou = bool("enableKugou", true)
-        enableLyricsOvh = bool("enableLyricsOvhLyrics", true)
-        lyricsTapToSeek = bool("lyricsTapToSeek", true)
-        lyricsLineBlur = bool("lyricsLineBlur", true)
-        romanizeJapanese = bool("romanizeJapanese", false)
-        romanizeKorean = bool("romanizeKorean", false)
-        romanizeChinese = bool("romanizeChinese", false)
-        translateLyrics = bool("translateLyrics", false)
-        globalLyricsOffsetMs = int("globalLyricsOffsetMs", 0)
-        paxsenixApiKey = str("paxsenixApiKey", "")
+        lyricsMode = LyricsRenderMode(rawValue: Self.storedStr(defaults, "lyricsMode", LyricsRenderMode.enhanced.rawValue)) ?? .enhanced
+        lyricsProviderOrder = Self.storedStr(defaults, "lyricsProviderOrder", "betterlyrics,lrclib,kugou,simpmusic,unison,paxsenix,binimum,megalobiz,youlyplus,lrcred,lyricsovh")
+        enableBetterLyrics = Self.storedBool(defaults, "enableBetterLyrics", true)
+        enableLrcLib = Self.storedBool(defaults, "enableLrclib", true)
+        enableKugou = Self.storedBool(defaults, "enableKugou", true)
+        enableLyricsOvh = Self.storedBool(defaults, "enableLyricsOvhLyrics", true)
+        lyricsTapToSeek = Self.storedBool(defaults, "lyricsTapToSeek", true)
+        lyricsLineBlur = Self.storedBool(defaults, "lyricsLineBlur", true)
+        romanizeJapanese = Self.storedBool(defaults, "romanizeJapanese", false)
+        romanizeKorean = Self.storedBool(defaults, "romanizeKorean", false)
+        romanizeChinese = Self.storedBool(defaults, "romanizeChinese", false)
+        translateLyrics = Self.storedBool(defaults, "translateLyrics", false)
+        globalLyricsOffsetMs = Self.storedInt(defaults, "globalLyricsOffsetMs", 0)
+        paxsenixApiKey = Self.storedStr(defaults, "paxsenixApiKey", "")
 
-        pauseListeningHistory = bool("pauseListeningHistory", false)
-        pauseSearchHistory = bool("pauseSearchHistory", false)
-        hideExplicitSongs = bool("hideExplicitSongs", false)
-        hideVideos = bool("hideVideos", false)
-        contentLanguage = str("contentLanguage", "en")
-        contentCountry = str("contentCountry", "US")
-        searchSource = SearchSourcePref(rawValue: str("searchSource", SearchSourcePref.online.rawValue)) ?? .online
-        showSpotifyPlaylists = bool("showSpotifyPlaylists", false)
-        onboardingCompleted = bool("onboardingCompleted", false)
+        pauseListeningHistory = Self.storedBool(defaults, "pauseListeningHistory", false)
+        pauseSearchHistory = Self.storedBool(defaults, "pauseSearchHistory", false)
+        hideExplicitSongs = Self.storedBool(defaults, "hideExplicitSongs", false)
+        hideVideos = Self.storedBool(defaults, "hideVideos", false)
+        contentLanguage = Self.storedStr(defaults, "contentLanguage", "en")
+        contentCountry = Self.storedStr(defaults, "contentCountry", "US")
+        searchSource = SearchSourcePref(rawValue: Self.storedStr(defaults, "searchSource", SearchSourcePref.online.rawValue)) ?? .online
+        showSpotifyPlaylists = Self.storedBool(defaults, "showSpotifyPlaylists", false)
+        onboardingCompleted = Self.storedBool(defaults, "onboardingCompleted", false)
 
         // Integrations / Moodify
-        lastFmEnabled = bool("lastFmEnabled", false)
-        lastFmApiKey = str("LASTFM_API_KEY", "")
-        lastFmSecret = str("LASTFM_SECRET", "")
-        listenBrainzToken = str("listenBrainzToken", "")
-        discordEnabled = bool("discordEnabled", false)
-        discordAccessToken = str("discordAccessToken", "")
-        discordShowWhenPaused = bool("discordShowWhenPaused", true)
-        jamendoClientID = str("JAMENDO_CLIENT_ID", "")
-        togetherBearerToken = str("TOGETHER_BEARER_TOKEN", "moodify-together")
-        aiProvider = AIProviderKind(rawValue: str("aiProvider", AIProviderKind.none.rawValue)) ?? .none
-        aiEndpoint = str("aiEndpoint", "")
-        aiApiKey = str("aiApiKey", "")
-        aiModel = str("aiModel", "")
-        djTTSEnabled = bool("djTTSEnabled", true)
-        podcastAutoDownload = bool("podcastAutoDownload", false)
-        canvasEnabled = bool("moodifyCanvas", true)   // looping artwork videos (Android Canvas)
-        proxyHost = str("proxyHost", "")
-        proxyPort = int("proxyPort", 0)
-        dohURL = str("dohURL", "")
-        youtubeCookie = str("youtubeCookie", "")
-        visitorData = str("visitorData", "")
-        dataSyncID = str("dataSyncID", "")
-        accountName = str("accountName", "")
-        accountEmail = str("accountEmail", "")
-        lastBackupDateISO = str("lastBackupDate", "")
-        scheduledBackupEnabled = bool("scheduledBackupEnabled", false)
+        lastFmEnabled = Self.storedBool(defaults, "lastFmEnabled", false)
+        lastFmApiKey = Self.storedStr(defaults, "LASTFM_API_KEY", "")
+        lastFmSecret = Self.storedStr(defaults, "LASTFM_SECRET", "")
+        listenBrainzToken = Self.storedStr(defaults, "listenBrainzToken", "")
+        discordEnabled = Self.storedBool(defaults, "discordEnabled", false)
+        discordAccessToken = Self.storedStr(defaults, "discordAccessToken", "")
+        discordShowWhenPaused = Self.storedBool(defaults, "discordShowWhenPaused", true)
+        jamendoClientID = Self.storedStr(defaults, "JAMENDO_CLIENT_ID", "")
+        togetherBearerToken = Self.storedStr(defaults, "TOGETHER_BEARER_TOKEN", "moodify-together")
+        aiProvider = AIProviderKind(rawValue: Self.storedStr(defaults, "aiProvider", AIProviderKind.none.rawValue)) ?? .none
+        aiEndpoint = Self.storedStr(defaults, "aiEndpoint", "")
+        aiApiKey = Self.storedStr(defaults, "aiApiKey", "")
+        aiModel = Self.storedStr(defaults, "aiModel", "")
+        djTTSEnabled = Self.storedBool(defaults, "djTTSEnabled", true)
+        podcastAutoDownload = Self.storedBool(defaults, "podcastAutoDownload", false)
+        canvasEnabled = Self.storedBool(defaults, "moodifyCanvas", true)   // looping artwork videos (Android Canvas)
+        proxyHost = Self.storedStr(defaults, "proxyHost", "")
+        proxyPort = Self.storedInt(defaults, "proxyPort", 0)
+        dohURL = Self.storedStr(defaults, "dohURL", "")
+        youtubeCookie = Self.storedStr(defaults, "youtubeCookie", "")
+        visitorData = Self.storedStr(defaults, "visitorData", "")
+        dataSyncID = Self.storedStr(defaults, "dataSyncID", "")
+        accountName = Self.storedStr(defaults, "accountName", "")
+        accountEmail = Self.storedStr(defaults, "accountEmail", "")
+        lastBackupDateISO = Self.storedStr(defaults, "lastBackupDate", "")
+        scheduledBackupEnabled = Self.storedBool(defaults, "scheduledBackupEnabled", false)
 
         // Build-time secrets (xcconfig / GitHub Actions secrets via Info.plist)
         // fill in only where the user hasn't set a value in-app. This is how the
         // same keys as Moodify PC/Android (e.g. Groq) reach the iOS build.
-        if aiApiKey.isEmpty { aiApiKey = bundleValue("AI_API_KEY") ?? "" }
-        if aiEndpoint.isEmpty { aiEndpoint = bundleValue("AI_ENDPOINT") ?? "" }
-        if aiModel.isEmpty { aiModel = bundleValue("AI_MODEL") ?? "" }
-        if defaults.object(forKey: "aiProvider") == nil, let p = bundleValue("AI_PROVIDER") {
+        if aiApiKey.isEmpty { aiApiKey = Self.bundleValueStatic("AI_API_KEY") ?? "" }
+        if aiEndpoint.isEmpty { aiEndpoint = Self.bundleValueStatic("AI_ENDPOINT") ?? "" }
+        if aiModel.isEmpty { aiModel = Self.bundleValueStatic("AI_MODEL") ?? "" }
+        if defaults.object(forKey: "aiProvider") == nil, let p = Self.bundleValueStatic("AI_PROVIDER") {
             switch p.lowercased() {
             case "groq", "custom": aiProvider = .openAICompatible
             case "gemini": aiProvider = .gemini
