@@ -1,251 +1,170 @@
 # Moodify for iOS
 
-Native SwiftUI port of **[Moodify Android](https://github.com/Novencry/Moodify-Music-Streaming-plaform-Android)**
-(local-first music player: YouTube Music / Spotify / Jamendo / Deezer catalogs,
-downloads, synced lyrics, podcasts, mixes, DJ Sessions, Prompt playlists,
-Together sessions, statistics, backup/restore).
+Native SwiftUI client for Moodify: YouTube Music streaming, a local library,
+synced lyrics, downloads and DJ sessions. Version 3.5.0 (build 30500),
+iOS 17 or later.
 
-**Current version: 3.5.0** (build 30500, aligned with the Android/PC
-release line). Minimum iOS 17 (SwiftData, ShazamKit).
-
-> Status: **compiles and builds green in CI.** Built from the Android
-> codebase (GPL-3.0, base Metrolist/Rukamori — see `docs/PORTING_MAP.md` and
-> `NOTICE.md`) for **sideloading to a personal device** via cloud-Mac CI
-> (GitHub Actions `macos-15`, unsigned simulator build + `MoodifyiOS.app`
-> artifact each run, `BUILD SUCCEEDED`), because iOS apps cannot be compiled
-> on Windows. The app boots in the CI simulator (see screenshots below);
-> on-device runtime behaviour (signing, actual playback, CarPlay) still
-> needs a physical-device pass. Known partials are listed honestly under
-> [Known partials](#known-partials).
+This `azu` branch holds the UI rework from 2026-12-13. Every screen below was
+captured in the iOS 27.2 simulator (iPhone 18 Pro) after the changes in the
+changelog.
 
 **Contents**
 - [Screenshots](#screenshots)
-- [Features](#features)
-- [Known partials](#known-partials)
-- [Architecture & diagrams](#architecture--diagrams)
-- [How the port maps](#how-the-port-maps)
-- [Open & build](#open--build)
+- [Changelog](#changelog)
+- [Build](#build)
+- [License](#license)
 
 ## Screenshots
 
-Captured automatically in CI: the `screenshots` job in
-`.github/workflows/ios-ci.yml` boots an iPhone simulator on the
-`macos-15` runner, installs the app built by the `build` job, seeds
-past the onboarding gate, and uploads PNGs as the
-**`ios-screenshots` artifact** on each run. Committed captures live in
-[`screenshots/`](screenshots/) — currently the Home screen right after
-launch (dark theme, floating glass tab bar, Moodify action row). The
-feed below the actions populates from YouTube Music once signed in /
-network-permitted; deeper screens (player, lyrics, library, settings)
-need a UI-test target for taps — planned next.
+### Onboarding
 
-<p>
-  <img src="screenshots/01-home.png" width="300" alt="Moodify iOS — Home screen (DJ Session, Deezer, Catalogs, RSS Podcasts, Prompt actions, floating Home/Search/Library tab bar)">
-</p>
-
-*Home — captured from the CI simulator build (run 49025200197). A second
-capture (`screenshots/02-home-loaded.png`, ~10 s later) is near-identical
-while the remote feed loads.*
-
-App icons (the four bundled variants):
-
-| | | | |
+| Welcome | Permissions | Sign in | Community |
 |---|---|---|---|
-| <img src="MoodifyiOS/Assets.xcassets/AppIcon.appiconset/icon-1024.png" width="96" alt="Default app icon"> | <img src="MoodifyiOS/Assets.xcassets/AppIconGold.appiconset/icon-1024.png" width="96" alt="Gold app icon"> | <img src="MoodifyiOS/Assets.xcassets/AppIconMidnight.appiconset/icon-1024.png" width="96" alt="Midnight app icon"> | <img src="MoodifyiOS/Assets.xcassets/AppIconRed.appiconset/icon-1024.png" width="96" alt="Red app icon"> |
-| *Default* | *Gold* | *Midnight* | *Red* |
+| <img src="screenshots/01-onboarding-welcome.png" width="200" alt="Welcome"> | <img src="screenshots/02-onboarding-permissions.png" width="200" alt="Permissions"> | <img src="screenshots/03-onboarding-sign-in.png" width="200" alt="Sign in"> | <img src="screenshots/04-onboarding-community.png" width="200" alt="Community"> |
 
-*Default icon is generated from the desktop app's `assets/icons/m.ico`
-(256 px source, flattened over black at 1024 px for the asset catalog).*
+### Home
 
-## Features
+| Home | Make a playlist | Menu | Updates |
+|---|---|---|---|
+| <img src="screenshots/10-home.png" width="200" alt="Home"> | <img src="screenshots/11-make-a-playlist.png" width="200" alt="Make a playlist"> | <img src="screenshots/12-home-menu.png" width="200" alt="Menu"> | <img src="screenshots/13-updates.png" width="200" alt="Updates"> |
 
-Same Moodify feature set as Android/PC, ported natively:
+### Search
 
-- **Playback** — dual `AVPlayer` engine with crossfade, background
-  audio (`AVAudioSession`), lock-screen Now Playing + remote commands,
-  CarPlay templates (capability-gated, see partials), per-track
-  loudness normalization (WEB_REMIX metadata → volume factor),
-  tempo via `AVPlayer.rate`, SponsorBlock chapter skips, next-track
-  preload.
-- **Catalogs & streaming** — YouTube Music via `InnerTubeClient`
-  (WEB_REMIX) + `YouTubeDecipher` (JavaScriptCore), with a
-  client-fallback chain; Deezer, Jamendo, iTunes and MusicBrainz
-  catalogs and Radio Browser live stations resolved to playable
-  streams; local/downloaded files and a streaming cache first,
-  `.arch` JS module providers (JavaScriptCore, App Attest signing)
-  before the network chain.
-- **Downloads** — URLSession background downloads, 3 concurrent,
-  cache quality tiers (70/128/160/320 kbps mapping kept from desktop).
-- **Lyrics** — synced providers (BetterLyrics TTML, LRCLib, KuGou,
-  SimpMusic, Unison/Binimum/LrcRed mirrors, Paxsenix, Megalobiz
-  scrape, YouTube fallback) plus a plain-text lyrics.ovh last resort.
-- **Library** — SwiftData store (playlists, liked songs, history,
-  subscriptions, stats), local-media import (document picker,
-  AVAsset tags, embedded lyrics), downloads view, offline listening.
-- **DJ Session & Prompt playlists** — themed DJ sets with spoken
-  intros (`AVSpeechSynthesizer`), vibe-to-playlist prompts via the
-  configured AI provider (ChatGPT/OpenRouter/Gemini/Custom) or
-  YouTube search fallback.
-- **Podcasts** — RSS subscriptions (`XMLParser`), episode lists,
-  per-episode downloads/resume positions.
-- **Together sessions** — online rooms over WSS and LAN join via
-  `NWListener`/`NWConnection`, same message types as Android/PC.
-- **Integrations** — Discord Rich Presence (gateway token entered
-  manually), Spotify import (official Web API + PKCE OAuth; needs a
-  Spotify client id), Last.fm/ListenBrainz scrobbling (≥30 s rule),
-  ShazamKit music recognition, verified ZIP backup/restore
-  (byte-compatible `moodify-backup` v1 manifest, SHA-256 checked).
-- **Look & feel** — Moodify defaults carried over: accent `#FA2D48`,
-  dark glass (`.ultraThinMaterial` + specular stroke, floating glass
-  tab bar), album-art dynamic color (CoreImage sampling), Poppins →
-  system font (documented deviation), 11 player designs with
-  DEFAULT/BLUR/GRADIENT/COLORING/BLUR_GRADIENT/GLOW backgrounds.
+| Explore | Category | Results | Albums filter |
+|---|---|---|---|
+| <img src="screenshots/20-search-explore.png" width="200" alt="Explore"> | <img src="screenshots/21-search-category.png" width="200" alt="Category"> | <img src="screenshots/22-search-results.png" width="200" alt="Results"> | <img src="screenshots/23-search-albums.png" width="200" alt="Albums filter"> |
 
-## Known partials
+### Library
 
-Honest list (full detail in [`docs/PORTING_MAP.md`](docs/PORTING_MAP.md)):
+| Library | New playlist | Liked Songs | Playlist |
+|---|---|---|---|
+| <img src="screenshots/30-library.png" width="200" alt="Library"> | <img src="screenshots/31-library-new-playlist.png" width="200" alt="New playlist"> | <img src="screenshots/32-library-liked.png" width="200" alt="Liked Songs"> | <img src="screenshots/33-library-playlist.png" width="200" alt="Playlist"> |
 
-- **BotGuard PoTokens** — the `PoTokenProvider` seam exists but the
-  provider currently returns nil; token-less playback works for a
-  while, and a `WKWebView` BotGuard runner is the fix if YouTube
-  starts returning 403s.
-- **EQ / spatial / independent pitch** — profiles and settings are
-  ported; audible DSP needs an `AVAudioEngine` graph (phase 2).
-  Normalization + rate tempo work today.
-- **Widgets / Live Activities** — phase 2 (no WidgetKit target yet);
-  lock-screen Now Playing covers the core case.
-- **CarPlay** — needs the CarPlay capability on the app ID (Apple
-  approval); without it the scene simply never connects.
-- **Cast & AOD** — not ported (no equivalent in a sideload build).
-- **Deciphering** — signature/n-function extraction is heuristic
-  against evolving player JS (same maintenance burden as NewPipe).
+### Settings
 
-## Architecture & diagrams
+| Settings | Settings, scrolled | Playback |
+|---|---|---|
+| <img src="screenshots/40-settings.png" width="200" alt="Settings"> | <img src="screenshots/41-settings-scrolled.png" width="200" alt="Settings, scrolled"> | <img src="screenshots/42-settings-playback.png" width="200" alt="Playback"> |
 
-SwiftUI surfaces → `AppEnvironment` hub → `AudioEngine` → resolver
-chain → SwiftData/`UserDefaults`/files. The file-by-file Android→iOS
-mapping is in [`docs/PORTING_MAP.md`](docs/PORTING_MAP.md).
+## Changelog
 
-```mermaid
-flowchart TB
-    subgraph UI["1 · Surfaces — SwiftUI (Features/)"]
-        direction LR
-        ROOT["RootView<br/>Home · Search · Library tabs<br/>floating glass tab bar"]
-        SCR["Player · Queue · Lyrics<br/>Stats · Settings · Detail<br/>Login / Onboarding"]
-        CP["CarPlay<br/>CarPlaySceneDelegate<br/>(entitlement-gated)"]
-    end
-    ENV["AppEnvironment<br/>@Observable composition hub<br/>mirrors Android PlayerConnection"]
+The same notes live in [`CHANGELOG.md`](CHANGELOG.md).
 
-    subgraph PLAY["2 · Playback engine — AudioEngine"]
-        direction LR
-        AE["AudioEngine<br/>AVPlayer ×2 (crossfade)<br/>AVAudioSession background<br/>MPNowPlaying + RemoteCommands"]
-        DSP["Loudnorm (volume factor)<br/>tempo via rate · SponsorBlock skips<br/>EQ/spatial graph = phase 2"]
-        AE --- DSP
-    end
+### [Unreleased]
 
-    subgraph RESOLVE["3 · Stream resolution — first hit wins"]
-        direction LR
-        R1["① Local / downloaded file<br/>DownloadManager (3 concurrent)"]
-        R2["② Streaming cache"]
-        R3["③ .arch JS modules<br/>JavaScriptCore + App Attest"]
-        R4["④ Catalogs → YouTube Music<br/>Deezer · Jamendo · iTunes<br/>MusicBrainz · Radio Browser"]
-        R5["⑤ InnerTube WEB_REMIX<br/>+ YouTubeDecipher (JS)<br/>⚠️ PoToken provider = stub"]
-        R1 --> R2 --> R3 --> R4 --> R5
-    end
+Work from 2026-12-13, tested in the iOS 27.2 simulator (iPhone 18 Pro).
+Not released.
 
-    subgraph EXT["Fetched only on demand"]
-        direction LR
-        LYR["LyricsService<br/>10 providers + lyrics.ovh fallback"]
-        AI["AI providers<br/>DJ intros / Prompt playlists"]
-        TOG["Together<br/>WSS + LAN (Network.framework)"]
-        DISC["Discord presence<br/>(manual gateway token)"]
-        SPOT["Spotify PKCE import"]
-        SCR2["Last.fm / ListenBrainz"]
-        SHA["ShazamKit"]
-    end
+#### Fixed
+- **YouTube Music content was always empty.** The response walker never
+  passed list items to the item parser, so Home, Search, Explore and New
+  Releases showed nothing. All four now load real content.
+- **Settings did nothing until the app was relaunched.** `AppSettings`
+  changes were not forwarded to `AppEnvironment`, so screens never
+  refreshed. This also left new users stuck on the last onboarding page
+  after tapping "Start listening".
+- **The bottom tab bar could not be tapped.** A tint layer drawn over the
+  Home, Search and Library tabs caught every touch.
+- **Settings cards opened the wrong page.** Tapping Appearance could open
+  Lyrics, and one tap pushed all four pages. Each card now opens only its
+  own page.
+- Artwork in YouTube Music lists did not load, and loaded blurry once it
+  did. Thumbnails are now found in their nested location and requested at
+  544 px.
+- Artist names included separators, the item type, durations and play
+  counts (for example "Mariah Carey, •, 2.5B plays").
+- Search results for albums, artists and playlists were dropped, so the
+  Albums filter always showed "No results".
+- Moods and genres did not open, because each category needs a `params`
+  token that was never passed on.
+- Home loaded its feed three to four times at once.
+- The Home top bar had no background, so scrolled content showed through
+  it.
+- **Library and theme changes did not refresh the screen.** Like settings,
+  library and theme changes were not forwarded to `AppEnvironment`, so a new
+  playlist did not appear until the screen was reopened.
+- Play counts were saved as album names (for example an album called
+  "2.5M plays"), which filled the Library with fake albums.
+- Detail page headers were left aligned in some places (Downloaded) and
+  centered in others. They are now always centered.
+- The "Import files" button on Local files was cut off at the left edge.
+- The floating tab bar rose above the keyboard while typing.
 
-    subgraph STORE["4 · On-device storage (local-first)"]
-        direction LR
-        DB[("SwiftData — LibraryEntities<br/>songs · playlists · history · stats")]
-        DS[("UserDefaults — AppSettings<br/>theme · audio · AI · accounts")]
-        FILES[("Files<br/>downloads · cache · podcasts · backups<br/>ZIP manifest v1, SHA-256 verified")]
-    end
+#### Changed
+- **Onboarding**: one smooth page animation instead of two stacked ones,
+  and all four pages share the same top-aligned layout. Copy no longer
+  uses em dashes or "Install-granted", the missing sign-in icon is back,
+  and the community page lists the iOS repo first. The microphone prompt
+  no longer mentions Android.
+- **Home** now matches the desktop app: a DJ pill, a "Make a playlist"
+  pill and the YouTube Music shelves. The prompt playlist sheet is a plain
+  composer with a text box, a few ideas and one "Create playlist" button.
+- **News is now Updates** and lists releases of the iOS app. The release
+  fetcher can only read this app's own repo.
+- **Search**: the search bar sits at the top of the screen with Cancel
+  beside it. Results show in place under the bar, so you can edit the
+  query and search again without leaving the screen, and Back from an
+  album returns to the results. Filter chips are text only, and Explore
+  shows the real "Browse all" categories.
+- **Empty states** across the app are plain text with a quiet, centered
+  button instead of a large icon in a rounded box.
+- **Library** is one plain list, like the desktop Library: pinned Liked
+  Songs, Downloaded and Local files, then your playlists (newest first),
+  albums and artists. One row holds the Playlists, Albums and Artists chips
+  and a + that names a new playlist in a standard alert. Pinned rows use
+  neutral gray tiles, and subtitles are just the song count.
+- **Settings** is a plain grouped list. The four tinted cards are now
+  ordinary rows, the duplicate arrow on the Log in row is gone, and the
+  pages are grouped as General, Connections, Storage and About. Footnotes
+  that described Android or internal porting notes were rewritten or
+  removed, along with their em dashes.
+- Playlist pages lost a stray menu icon that repeated the Shuffle button and
+  the top-right menu. "Downloads" is now "Downloaded" to match the Library
+  row, and "Clear all downloads" only shows when something is downloaded.
 
-    UI --> ENV
-    ENV --> AE
-    AE -->|"needs playable URL"| R1
-    AE -.-> EXT
-    R2 <-->|"cache read/write"| FILES
-    AE <--> STORE
-    CP --> AE
-```
+#### Removed
+- Deezer, Catalogs and RSS Podcasts cards on Home. Deezer always failed to
+  load, and none of the three are on the desktop Home.
+- The search results "sort" menu, which only reversed the list, and the
+  separate search results page it lived on.
+- Library Podcasts and Spotify chips, the Songs chip, the Cached and My Top
+  pages, the "Most played album" spotlight and the "Top mixes" list. None of
+  them are in the desktop Library; listening stats stay under Settings >
+  Stats.
+- Library search, sort and playlist tag filters, plus the tag manager. A tag
+  could only be created from the tag row, which only appeared once a tag
+  existed, so on a new install tags could never be made.
+- Settings controls that nothing in the app reads, or that did nothing:
+  - Whole pages: Canvas, CarPlay settings, Media Notification, Spotify,
+    Alternate app icons (no alternate icons are registered) and Changelog
+    (it repeated Updates).
+  - Appearance: seek slider style, haptics, and the background brightness
+    slider.
+  - Playback: skip silence, pause when muted, default sleep timer, and the
+    Equalizer button (its bands never reach the audio).
+  - Content: hide explicit songs and hide videos.
+  - Integrations: "Show Spotify playlists in Library"; Discord's activity
+    name, details and state fields and its "Authorize in browser" button
+    (the redirect was never handled).
+  - Proxy (was Internet): the DNS over HTTPS field.
+  - Developer: "View diagnostics log", which showed a fixed sentence.
+  - The always-on "Permissions available" banner.
+- The Deezer, Catalogs and RSS Podcasts pages, the settings that only fed
+  them (Jamendo client ID, RSS auto-download, Together bearer token) and the
+  RSS podcasts storage row. "Moodify" settings is now "DJ".
 
-**Playing a song:** `AudioEngine` resolves through the chain above
-(stream URLs expire, so only files/cache persist), plays on the
-crossfading player pair, and publishes Now Playing state to the
-mini-player, lock screen and CarPlay. Plays past the history
-threshold (30 s default) land in SwiftData and feed stats,
-scrobbling (≥30 s, min(50%, 180 s)) and the DJ/mix builders; the
-next track preloads in the background.
+## Build
 
-**Privacy boundary:** library, history, settings and caches live
-**on the device** (SwiftData + `UserDefaults` + files). Network
-calls happen only for features you use — catalogs, lyrics, artwork,
-Shazam, Spotify import, RSS podcasts, AI (user-configured endpoint),
-scrobbling, Discord, Together, SponsorBlock, and update checks. See
-[`PRIVACY.md`](PRIVACY.md).
+1. Open `MoodifyiOS.xcodeproj` in Xcode on macOS.
+2. Pick your development team under *Signing & Capabilities* (bundle id
+   `com.moodify.player`).
+3. Choose an iPhone simulator or device and run.
 
-## How the port maps
-
-| Android | iOS |
-|---|---|
-| Jetpack Compose + Material 3 | SwiftUI + system materials (glass) |
-| Media3 / ExoPlayer `MusicService` | `AVPlayer` engine + `MPNowPlayingInfoCenter` / `MPRemoteCommandCenter` (background audio) |
-| Room DB | SwiftData models (same entities) |
-| DataStore preferences | `AppSettings` (`@Observable`, `UserDefaults`) |
-| InnerTube (`:core`) + NewPipe | `InnerTubeClient` (WEB_REMIX) + `YouTubeDecipher` (JavaScriptCore) |
-| Coil | `AsyncImage` + `ArtworkCache` |
-| DownloadUtil / ExoDownloadService | `DownloadManager` (URLSession background downloads) |
-| Android Auto | CarPlay (`CarPlaySceneDelegate`, entitlement required from Apple) |
-| QS tile / Shazam | ShazamKit music recognition |
-| Glance widgets | WidgetKit (phase 2 target) |
-
-See [`docs/PORTING_MAP.md`](docs/PORTING_MAP.md) for the file-by-file mapping, fidelity notes, and
-the honest list of what is stubbed vs. fully implemented.
-
-## Open & build
-
-1. Open `MoodifyiOS.xcodeproj` in Xcode 15+ on macOS.
-2. Select your (free personal) development team under *Signing & Capabilities*
-   — bundle id defaults to `com.moodify.player`; change it if that id is taken
-   for your team.
-3. Pick an iPhone simulator or your device → ▶︎. Minimum iOS 17 (SwiftData,
-   ShazamKit).
-
-After adding/removing Swift files, regenerate the project file:
-
-```bash
-python3 tools/gen_xcodeproj.py
-```
-
-CI does this automatically (`.github/workflows/ios-ci.yml`, `macos-15`,
-unsigned simulator build + unit tests when a test target exists).
-Optional keys (`LASTFM_API_KEY`, `JAMENDO_CLIENT_ID`,
-`TOGETHER_BEARER_TOKEN`, `DISCORD_APPLICATION_ID`, `SPOTIFY_CLIENT_ID`,
-AI settings) come from `Config/Secrets.xcconfig` — copy
-`Config/Secrets.example.xcconfig` — or the in-app settings fields at
-runtime.
+Optional API keys come from `Config/Secrets.xcconfig` (copy
+`Config/Secrets.example.xcconfig`) or from the in-app settings fields.
 
 ## License
 
-GPL-3.0 (see [`LICENSE`](LICENSE)), same as Moodify Android. Based on an upstream
-GPL-3.0 player (© Rukamori and contributors, itself based on Metrolist —
-full credits in [`NOTICE.md`](NOTICE.md)).
-This is an independent Moodify client, not affiliated with Apple, Google,
-or YouTube. Please support artists through official channels.
-
-## Privacy
-
-Local-first like Android: library, history and settings live on device
-(SwiftData + `UserDefaults`). Network calls happen only for the features
-you use. See [`PRIVACY.md`](PRIVACY.md).
+GPL-3.0, see [`LICENSE`](LICENSE) and [`NOTICE.md`](NOTICE.md) for credits.
+Not affiliated with Apple, Google or YouTube. Please support artists through
+official channels. Privacy notes are in [`PRIVACY.md`](PRIVACY.md).
