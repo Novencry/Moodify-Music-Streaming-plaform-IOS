@@ -181,7 +181,12 @@ jobs:
         run: |
           open -a Simulator || true
           xcrun simctl boot "$UDID" || true
-          xcrun simctl bootstatus "$UDID" -b || true
+          # bootstatus -b can wait forever on some runner images (no -t flag
+          # exists in this simctl version) — poll for up to ~2 minutes max.
+          xcrun simctl bootstatus "$UDID" -b & BGPID=$!
+          for i in $(seq 1 24); do kill -0 $BGPID 2>/dev/null || break; sleep 5; done
+          kill $BGPID 2>/dev/null || true
+          wait $BGPID 2>/dev/null || true
 
       - name: Install app
         run: |
