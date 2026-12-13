@@ -52,8 +52,7 @@ public enum AppRoute: Hashable {
     case podcast(String)                     // browseId
     case rssPodcasts, deezer, catalogs
     case browse(String, String)              // browseId, title
-    case youTubeBrowse(id: String, title: String)
-    case onlineSearch(String)
+    case youTubeBrowse(id: String, title: String, params: String? = nil)
     case localSongs, downloads, cachePlaylist
     case autoPlaylist(String)                // liked | downloaded
     case topPlaylist
@@ -285,10 +284,8 @@ public struct RootDestinationView: View {
             CatalogsView()
         case .browse(let id, let title):
             BrowseGridView(browseID: id, title: title)
-        case .youTubeBrowse(let id, let title):
-            YouTubeBrowseView(browseID: id, title: title)
-        case .onlineSearch(let query):
-            OnlineSearchResultView(query: query)
+        case .youTubeBrowse(let id, let title, let params):
+            YouTubeBrowseView(browseID: id, title: title, params: params)
         case .localSongs:
             LocalSongsView()
         case .downloads:
@@ -338,9 +335,9 @@ public struct TopAppBarView: View {
                         Label(env.settings.isLoggedIn ? (env.settings.accountName.isEmpty ? "Account" : env.settings.accountName) : "Log in", systemImage: "person.crop.circle")
                     }
                 }
-                Button { nav(.newReleases) } label: { Label("New Releases", systemImage: "sparkles") }
+                Button { nav(.newReleases) } label: { Label("New Releases", systemImage: "music.note.list") }
                 Button { nav(.news) } label: {
-                    Label(newsBadge ? "News •" : "News", systemImage: "newspaper")
+                    Label(newsBadge ? "Updates •" : "Updates", systemImage: "arrow.down.circle")
                 }
                 Button { nav(.history) } label: { Label("History", systemImage: "clock.arrow.circlepath") }
                 Button { nav(.settings(nil)) } label: { Label("Settings", systemImage: "gearshape") }
@@ -359,13 +356,7 @@ public struct TopAppBarView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(
-            LinearGradient(colors: [Color(uiColor: .systemBackground).opacity(0.9), Color(uiColor: .systemBackground).opacity(0)],
-                           startPoint: .top, endPoint: .bottom)
-            .frame(height: 90)
-            .frame(maxHeight: .infinity, alignment: .top)
-            .ignoresSafeArea(edges: .top)
-        )
+        .background(.bar, ignoresSafeAreaEdges: .top)
     }
 
     private func nav(_ route: AppRoute) {
@@ -432,6 +423,7 @@ public struct FloatingTabBar: View {
         .overlay(
             RoundedRectangle(cornerRadius: 28, style: .continuous)
                 .fill(env.themeState.accent.opacity(0.10))
+                .allowsHitTesting(false)
         )
     }
 

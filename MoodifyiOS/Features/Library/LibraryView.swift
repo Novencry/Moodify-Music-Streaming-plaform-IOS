@@ -274,7 +274,7 @@ public struct LibraryTabView: View {
         artistsRail
 
         if env.library.allSongs().isEmpty && env.library.allPlaylists().isEmpty {
-            EmptyStateView(icon: "music.note.list", title: "Your library is empty",
+            EmptyStateView(title: "Your library is empty",
                            message: "Play, like, or download songs and they'll live here — on this device.")
         }
     }
@@ -412,7 +412,7 @@ public struct LibraryTabView: View {
 
         let pls = filteredPlaylists()
         if pls.isEmpty {
-            EmptyStateView(icon: "list.bullet.rectangle", title: "No playlists",
+            EmptyStateView(title: "No playlists",
                            message: "Create one, or add songs from any song menu.")
             Button("New playlist") { showCreatePlaylist = true }
                 .buttonStyle(.borderedProminent).tint(env.themeState.accent)
@@ -488,7 +488,7 @@ public struct LibraryTabView: View {
         .padding(.horizontal, 16)
 
         if subs.isEmpty {
-            EmptyStateView(icon: "podcast", title: "No podcasts yet",
+            EmptyStateView(title: "No podcasts yet",
                            message: "Subscribe to YouTube podcasts from a podcast page, or add an RSS feed.")
             NavigationLink(value: AppRoute.rssPodcasts) {
                 Text("Add RSS feed").font(.system(size: 15, weight: .semibold))
@@ -533,7 +533,7 @@ public struct LibraryTabView: View {
     @ViewBuilder
     private var spotifyPage: some View {
         if !env.spotify.isConnected {
-            EmptyStateView(icon: "music.note.list", title: "Spotify not connected",
+            EmptyStateView(title: "Spotify not connected",
                            message: env.spotify.hasClientID ? "Connect Spotify in Settings → Integrations to see your playlists." : "Add SPOTIFY_CLIENT_ID to unlock Spotify import.")
             NavigationLink(value: AppRoute.settings("integration")) {
                 Text("Open Integrations").buttonStyle(.borderedProminent)
@@ -556,7 +556,7 @@ public struct LibraryTabView: View {
     private var artistsPage: some View {
         let artists = env.library.allArtists()
         if artists.isEmpty {
-            EmptyStateView(icon: "person", title: "No artists yet", message: "Artists you play will appear here.")
+            EmptyStateView(title: "No artists yet", message: "Artists you play will appear here.")
         } else {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 16) {
                 ForEach(artists, id: \.id) { artist in
@@ -577,7 +577,7 @@ public struct LibraryTabView: View {
     private var albumsPage: some View {
         let albums = env.library.allAlbums()
         if albums.isEmpty {
-            EmptyStateView(icon: "square.stack", title: "No albums yet", message: "Albums you play will appear here.")
+            EmptyStateView(title: "No albums yet", message: "Albums you play will appear here.")
         } else {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
                 ForEach(albums, id: \.id) { album in
@@ -652,7 +652,7 @@ public struct SongsLibraryListView: View {
             .padding(.horizontal, 16)
 
             if songs.isEmpty {
-                EmptyStateView(icon: "music.note", title: "No songs here yet")
+                EmptyStateView(title: "No songs here yet")
             } else {
                 VStack(spacing: 0) {
                     ForEach(Array(songs.enumerated()), id: \.element.id) { idx, song in
@@ -743,10 +743,10 @@ public struct SpotifyPlaylistsListView: View {
             if isLoading {
                 ProgressView().frame(maxWidth: .infinity).padding()
             } else if let errorText {
-                EmptyStateView(icon: "exclamationmark.triangle", title: "Couldn't load Spotify", message: errorText,
+                EmptyStateView(title: "Couldn't load Spotify", message: errorText,
                                retryTitle: "Retry") { Task { await load() } }
             } else if playlists.isEmpty {
-                EmptyStateView(icon: "music.note.list", title: "No Spotify playlists found")
+                EmptyStateView(title: "No Spotify playlists found")
             } else {
                 VStack(spacing: 0) {
                     ForEach(playlists, id: \.id) { pl in

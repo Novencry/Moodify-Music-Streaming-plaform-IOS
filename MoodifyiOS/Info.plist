@@ -53,7 +53,7 @@
 		<string>remote-notification</string>
 	</array>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Moodify uses the microphone to recognize songs playing around you (ShazamKit), matching Android's music recognition.</string>
+	<string>Moodify uses the microphone to recognize songs playing around you.</string>
 	<key>NSUserNotificationUsageDescription</key>
 	<string>Moodify never spams notifications; this is only used for Together session invites and download completion.</string>
 	<key>NSLocalNetworkUsageDescription</key>

@@ -9,6 +9,11 @@ public struct SettingsRootView: View {
     public var initialSection: String?
     @EnvironmentObject private var env: AppEnvironment
     @State private var permissionHintVisible = false
+    @State private var openTile: SettingsTile?
+
+    private enum SettingsTile: Hashable {
+        case appearance, playback, lyrics, stats
+    }
 
     public init(initialSection: String? = nil) { self.initialSection = initialSection }
 
@@ -57,6 +62,7 @@ public struct SettingsRootView: View {
             }
         }
         .navigationTitle("Settings")
+        .navigationDestination(item: $openTile) { tileDestination($0) }
         .task { permissionHintVisible = true }
         .environmentObject(env)
     }
@@ -89,27 +95,28 @@ public struct SettingsRootView: View {
     private var highlights: some View {
         Section {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                highlightTile(icon: "paintpalette.fill", title: "Appearance") {
-                    AppearanceSettingsView().environmentObject(env)
-                }
-                highlightTile(icon: "play.circle.fill", title: "Playback") {
-                    PlayerSettingsView().environmentObject(env)
-                }
-                highlightTile(icon: "quote.bubble.fill", title: "Lyrics") {
-                    LyricsSettingsView().environmentObject(env)
-                }
-                NavigationLink(value: AppRoute.stats) {
-                    highlightCard(icon: "chart.bar.fill", title: "Stats")
-                }
-                .buttonStyle(.plain)
+                highlightTile(.appearance, icon: "paintpalette.fill", title: "Appearance")
+                highlightTile(.playback, icon: "play.circle.fill", title: "Playback")
+                highlightTile(.lyrics, icon: "quote.bubble.fill", title: "Lyrics")
+                highlightTile(.stats, icon: "chart.bar.fill", title: "Stats")
             }
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
         }
     }
 
-    private func highlightTile(icon: String, title: String, @ViewBuilder destination: @escaping () -> some View) -> some View {
-        NavigationLink { destination() } label: { highlightCard(icon: icon, title: title) }
+    @ViewBuilder
+    private func tileDestination(_ tile: SettingsTile) -> some View {
+        switch tile {
+        case .appearance: AppearanceSettingsView().environmentObject(env)
+        case .playback: PlayerSettingsView().environmentObject(env)
+        case .lyrics: LyricsSettingsView().environmentObject(env)
+        case .stats: StatsView()
+        }
+    }
+
+    private func highlightTile(_ tile: SettingsTile, icon: String, title: String) -> some View {
+        Button { openTile = tile } label: { highlightCard(icon: icon, title: title) }
             .buttonStyle(.plain)
     }
 

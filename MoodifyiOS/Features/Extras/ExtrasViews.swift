@@ -46,7 +46,7 @@ public struct DeezerView: View {
                 LazyVStack(alignment: .leading, spacing: 6) {
                     if isLoading { ProgressView().frame(maxWidth: .infinity).padding(.top, 50) }
                     else if let errorText {
-                        EmptyStateView(icon: "wifi.exclamationmark", title: "Couldn't load Deezer", message: errorText,
+                        EmptyStateView(title: "Couldn't load Deezer", message: errorText,
                                        retryTitle: "Retry") { Task { await loadCharts() } }
                     } else if seg == 0 {
                         ForEach(Array(tracks.enumerated()), id: \.element.id) { idx, track in
@@ -174,15 +174,15 @@ public struct CatalogsView: View {
             .padding(.horizontal, 16)
 
             if source == .jamendo && !env.catalogs.jamendoEnabled {
-                EmptyStateView(icon: "key", title: "Jamendo needs a client ID",
+                EmptyStateView(title: "Jamendo needs a client ID",
                                message: "Get a free client ID from jamendo.com and add it in Settings → Moodify / Integrations.")
             } else if isLoading {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let errorText, results.isEmpty {
-                EmptyStateView(icon: "wifi.exclamationmark", title: "Search failed", message: errorText,
+                EmptyStateView(title: "Search failed", message: errorText,
                                retryTitle: "Retry") { Task { await search() } }
             } else if results.isEmpty {
-                EmptyStateView(icon: "magnifyingglass", title: "Search \(source.label)",
+                EmptyStateView(title: "Search \(source.label)",
                                message: "Try an artist or song title.")
             } else {
                 ScrollView {
@@ -285,7 +285,7 @@ public struct RSSPodcastsView: View {
                 .padding(.horizontal, 16)
 
                 if env.rss.subscriptions.isEmpty {
-                    EmptyStateView(icon: "rss", title: "No RSS podcasts yet",
+                    EmptyStateView(title: "No RSS podcasts yet",
                                    message: "Paste any podcast RSS feed URL above.")
                 } else if let selected = env.rss.subscriptions.first(where: { $0.feedURL == selectedFeedURL }) {
                     feedDetail(selected)
@@ -582,7 +582,7 @@ public struct MusicRecognitionView: View {
             .padding(.horizontal, 16)
 
             if filteredHistory.isEmpty {
-                EmptyStateView(icon: "clock", title: "Nothing recognized yet",
+                EmptyStateView(title: "Nothing recognized yet",
                                message: "Recognized songs will show up here.")
             } else {
                 ForEach(filteredHistory, id: \.id) { item in
@@ -843,10 +843,16 @@ public struct NewsItemModel: Codable, Identifiable, Sendable {
     public var dateISO: String
     public var imageURL: String?
     public var isRead: Bool = false
+
+    public static func displayDate(_ iso: String) -> String {
+        guard let date = ISO8601DateFormatter().date(from: iso) else { return iso }
+        return date.formatted(date: .abbreviated, time: .omitted)
+    }
 }
 
 public struct NewsListView: View {
     @EnvironmentObject private var env: AppEnvironment
+    @Environment(\.openURL) private var openURL
     @State private var items: [NewsItemModel] = []
     @State private var isLoading = true
     @State private var query = ""
@@ -858,18 +864,22 @@ public struct NewsListView: View {
     public var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField("Search news", text: $query)
+                if items.count > 3 {
+                    HStack(spacing: 8) {
+                        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                        TextField("Search updates", text: $query)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 9)
+                    .background(Color.secondary.opacity(0.12), in: Capsule())
+                    .padding(.horizontal, 16)
                 }
-                .padding(.horizontal, 12).padding(.vertical, 9)
-                .background(Color.secondary.opacity(0.12), in: Capsule())
-                .padding(.horizontal, 16)
 
                 if isLoading {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 50)
                 } else if filtered.isEmpty {
-                    EmptyStateView(icon: "newspaper", title: "No news", message: "Moodify release notes and announcements will appear here.")
+                    EmptyStateView(title: "No iOS updates yet",
+                                   message: "Release notes for new versions of Moodify for iOS will show up here.",
+                                   retryTitle: "View on GitHub") { openURL(GitHubReleases.repoURL) }
                 } else {
                     ForEach(filtered, id: \.id) { item in
                         NavigationLink(value: AppRoute.viewNews(item.id)) {
@@ -883,7 +893,7 @@ public struct NewsListView: View {
                                     Spacer()
                                     if !item.isRead { Circle().fill(env.themeState.accent).frame(width: 9, height: 9) }
                                 }
-                                Text(item.dateISO).font(.caption).foregroundStyle(.secondary)
+                                Text(NewsItemModel.displayDate(item.dateISO)).font(.caption).foregroundStyle(.secondary)
                             }
                             .padding(16)
                             .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
@@ -895,14 +905,13 @@ public struct NewsListView: View {
             }
             .padding(.bottom, 120)
         }
-        .navigationTitle("News")
+        .navigationTitle("Updates")
         .task { await load() }
     }
 
     private func load() async {
         isLoading = true
-        // News source: GitHub releases of the Android repo (same feed as WhatsNew).
-        if let releases = try? await GitHubReleases.fetch(owner: "Novencry", repo: "Moodify-Music-Streaming-plaform-Android", limit: 15) {
+        if let releases = try? await GitHubReleases.fetch(limit: 15) {
             items = releases.map {
                 NewsItemModel(id: $0.tagName, title: $0.name ?? $0.tagName, bodyText: $0.body ?? "",
                               dateISO: $0.publishedAt ?? "", imageURL: nil,
@@ -923,7 +932,7 @@ public struct NewsArticleView: View {
             if let item {
                 VStack(alignment: .leading, spacing: 14) {
                     Text(item.title).font(.system(size: 26, weight: .bold))
-                    Text(item.dateISO).font(.caption).foregroundStyle(.secondary)
+                    Text(NewsItemModel.displayDate(item.dateISO)).font(.caption).foregroundStyle(.secondary)
                     Text(item.bodyText).font(.system(size: 16)).lineSpacing(5)
                 }
                 .padding(20)
@@ -931,10 +940,10 @@ public struct NewsArticleView: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .navigationTitle("News")
+        .navigationTitle("Updates")
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            if let releases = try? await GitHubReleases.fetch(owner: "Novencry", repo: "Moodify-Music-Streaming-plaform-Android", limit: 30) {
+            if let releases = try? await GitHubReleases.fetch(limit: 30) {
                 if let r = releases.first(where: { $0.tagName == newsID }) {
                     item = NewsItemModel(id: r.tagName, title: r.name ?? r.tagName, bodyText: r.body ?? "",
                                          dateISO: r.publishedAt ?? "", imageURL: nil, isRead: true)
@@ -968,21 +977,24 @@ public struct GitHubRelease: Decodable, Sendable {
 }
 
 public enum GitHubReleases {
-    public static func fetch(owner: String, repo: String, limit: Int = 20) async throws -> [GitHubRelease] {
-        guard let url = URL(string: "https://api.github.com/repos/\(owner)/\(repo)/releases?per_page=\(limit)") else { return [] }
+    public static let repoURL = URL(string: "https://github.com/Novencry/Moodify-Music-Streaming-plaform-IOS")!
+    private static let cacheKey = "Novencry/Moodify-Music-Streaming-plaform-IOS"
+
+    public static func fetch(limit: Int = 20) async throws -> [GitHubRelease] {
+        guard let url = URL(string: "https://api.github.com/repos/Novencry/Moodify-Music-Streaming-plaform-IOS/releases?per_page=\(limit)") else { return [] }
         var req = URLRequest(url: url)
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        if let etag = UserDefaults.standard.string(forKey: "githubReleasesETag.\(owner)/\(repo)") {
+        if let etag = UserDefaults.standard.string(forKey: "githubReleasesETag.\(cacheKey)") {
             req.setValue(etag, forHTTPHeaderField: "If-None-Match")
         }
         let (data, resp) = try await URLSession.shared.data(for: req)
         if let http = resp as? HTTPURLResponse {
-            if http.statusCode == 304, let cached = UserDefaults.standard.data(forKey: "githubReleasesCache.\(owner)/\(repo)") {
+            if http.statusCode == 304, let cached = UserDefaults.standard.data(forKey: "githubReleasesCache.\(cacheKey)") {
                 return (try? JSONDecoder().decode([GitHubRelease].self, from: cached)) ?? []
             }
             if http.value(forHTTPHeaderField: "ETag") != nil {
-                UserDefaults.standard.set(http.value(forHTTPHeaderField: "ETag"), forKey: "githubReleasesETag.\(owner)/\(repo)")
-                UserDefaults.standard.set(data, forKey: "githubReleasesCache.\(owner)/\(repo)")
+                UserDefaults.standard.set(http.value(forHTTPHeaderField: "ETag"), forKey: "githubReleasesETag.\(cacheKey)")
+                UserDefaults.standard.set(data, forKey: "githubReleasesCache.\(cacheKey)")
             }
         }
         return (try? JSONDecoder().decode([GitHubRelease].self, from: data)) ?? []

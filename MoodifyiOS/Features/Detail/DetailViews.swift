@@ -155,7 +155,7 @@ public struct AlbumDetailView: View {
                         }
                     }
                 } else {
-                    EmptyStateView(icon: "square.stack", title: "Album unavailable", message: loadError,
+                    EmptyStateView(title: "Album unavailable", message: loadError,
                                    retryTitle: "Retry") { Task { await load() } }
                 }
             }
@@ -260,7 +260,7 @@ public struct ArtistDetailView: View {
                         sectionBlock(section, index: sIdx)
                     }
                 } else {
-                    EmptyStateView(icon: "person", title: "Artist unavailable", message: loadError,
+                    EmptyStateView(title: "Artist unavailable", message: loadError,
                                    retryTitle: "Retry") { Task { await load() } }
                 }
             }
@@ -444,7 +444,7 @@ public struct LocalPlaylistDetailView: View {
                     .padding(.top, 8)
                     headerControls(pl)
                     if songs.isEmpty {
-                        EmptyStateView(icon: "list.bullet.rectangle", title: "No songs yet",
+                        EmptyStateView(title: "No songs yet",
                                        message: "Add songs from any song menu (⋯ → Add to playlist).")
                     } else {
                         ForEach(Array(songs.enumerated()), id: \.element.id) { idx, song in
@@ -472,7 +472,7 @@ public struct LocalPlaylistDetailView: View {
                         suggestionsSection(seed: last)
                     }
                 } else {
-                    EmptyStateView(icon: "exclamationmark.triangle", title: "Playlist not found")
+                    EmptyStateView(title: "Playlist not found")
                 }
             }
             .padding(.bottom, 120)
@@ -626,7 +626,7 @@ public struct OnlinePlaylistDetailView: View {
                         .padding(.horizontal, 16).padding(.top, 8)
                     }
                 } else {
-                    EmptyStateView(icon: "list.bullet.rectangle", title: "Playlist unavailable", message: loadError,
+                    EmptyStateView(title: "Playlist unavailable", message: loadError,
                                    retryTitle: "Retry") { Task { await load() } }
                 }
             }
@@ -772,7 +772,7 @@ public struct PodcastDetailView: View {
                 if isLoading {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
                 } else if episodes.isEmpty {
-                    EmptyStateView(icon: "podcast", title: "No episodes", message: loadError,
+                    EmptyStateView(title: "No episodes", message: loadError,
                                    retryTitle: "Retry") { Task { await load() } }
                 } else {
                     ForEach(Array(episodes.enumerated()), id: \.element.id) { idx, ep in
@@ -890,7 +890,7 @@ public struct BrowseGridView: View {
                 if isLoading {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
                 } else if sections.isEmpty {
-                    EmptyStateView(icon: "square.grid.2x2", title: "Nothing here", message: loadError,
+                    EmptyStateView(title: "Nothing here", message: loadError,
                                    retryTitle: "Retry") { Task { await load() } }
                 } else {
                     ForEach(sections, id: \.id) { section in
@@ -962,7 +962,10 @@ public struct YouTubeBrowseView: View {
     @State private var tab = 0
     @State private var isLoading = true
 
-    public init(browseID: String, title: String) { self.browseID = browseID; self.titleText = title }
+    public var params: String?
+    public init(browseID: String, title: String, params: String? = nil) {
+        self.browseID = browseID; self.titleText = title; self.params = params
+    }
 
     public var body: some View {
         VStack(spacing: 0) {
@@ -1027,7 +1030,7 @@ public struct YouTubeBrowseView: View {
         }
         .navigationTitle(titleText)
         .task {
-            if let obj = try? await env.innerTube.browse(browseId: browseID) {
+            if let obj = try? await env.innerTube.browse(browseId: browseID, params: params) {
                 sections = YTRendererParser.parseSections(obj)
             }
             isLoading = false
@@ -1037,34 +1040,27 @@ public struct YouTubeBrowseView: View {
 
 public struct MoodAndGenresView: View {
     @EnvironmentObject private var env: AppEnvironment
-    @State private var sections: [BrowseSection] = []
+    @State private var categories: [MoodCategory] = []
     @State private var isLoading = true
 
     public var body: some View {
         ScrollView {
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                ForEach(Array(sections.flatMap(\.songs).prefix(18).enumerated()), id: \.element.id) { idx, song in
-                    NavigationLink(value: AppRoute.youTubeBrowse(id: song.id, title: song.title)) {
-                        ZStack(alignment: .bottomLeading) {
-                            ArtworkImage(url: song.thumbnailURL, size: 170, cornerRadius: 16)
-                            LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
-                            Text(song.title).font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
-                                .padding(12).lineLimit(2)
-                        }
-                        .frame(height: 104)
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                }
+            if isLoading {
+                ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
+            } else if categories.isEmpty {
+                EmptyStateView(title: "Couldn't load moods and genres", retryTitle: "Retry") { Task { await load() } }
+            } else {
+                MoodCategoryGrid(categories: categories).padding(.vertical, 12)
             }
-            .padding(16)
-            if isLoading { ProgressView().padding() }
         }
-        .navigationTitle("Mood & Genres")
-        .task {
-            sections = (try? await env.innerTube.moodAndGenres()) ?? []
-            isLoading = false
-        }
+        .navigationTitle("Moods & genres")
+        .task { await load() }
+    }
+
+    private func load() async {
+        isLoading = true
+        categories = (try? await env.innerTube.moodCategories()) ?? []
+        isLoading = false
     }
 }
 
@@ -1196,7 +1192,7 @@ public struct AutoPlaylistView: View {
                                 subtitle: "\(songs.count) songs", badge: kind == "liked" ? "LIKED" : "DOWNLOADED")
                 PlaybackActionRow(songs: songs, title: title) { env.downloads.enqueueAll(songs) }
                 if songs.isEmpty {
-                    EmptyStateView(icon: "heart", title: kind == "liked" ? "No liked songs yet" : "Nothing downloaded",
+                    EmptyStateView(title: kind == "liked" ? "No liked songs yet" : "Nothing downloaded",
                                    message: kind == "liked" ? "Tap ❤️ on any song to like it." : "Download songs for offline listening.")
                 } else {
                     ForEach(Array(songs.enumerated()), id: \.element.id) { idx, song in
@@ -1245,7 +1241,7 @@ public struct TopPlaylistView: View {
                     .padding(.horizontal, 16)
                 }
                 if songs.isEmpty {
-                    EmptyStateView(icon: "crown", title: "No plays yet", message: "Your top songs will appear after you listen.")
+                    EmptyStateView(title: "No plays yet", message: "Your top songs will appear after you listen.")
                 }
             }
             .padding(.bottom, 120)
@@ -1267,7 +1263,7 @@ public struct CachePlaylistView: View {
                                 subtitle: "\(streamed.count) streamed songs", badge: "CACHE", size: 150)
                 PlaybackActionRow(songs: streamed, title: "Cached")
                 if streamed.isEmpty {
-                    EmptyStateView(icon: "bolt", title: "Nothing cached yet",
+                    EmptyStateView(title: "Nothing cached yet",
                                    message: "Songs you stream are cached here for instant replay.")
                 } else {
                     ForEach(Array(streamed.enumerated()), id: \.element.id) { idx, song in
@@ -1311,7 +1307,7 @@ public struct DownloadsView: View {
                 }
                 .padding(.horizontal, 16)
                 if songs.isEmpty {
-                    EmptyStateView(icon: "arrow.down.circle", title: "No downloads yet",
+                    EmptyStateView(title: "No downloads yet",
                                    message: "Download songs from any song menu (⋯ → Download).")
                 } else {
                     ForEach(Array(songs.enumerated()), id: \.element.id) { idx, song in
@@ -1403,7 +1399,7 @@ public struct LocalSongsView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 4) {
                     if songs.isEmpty {
-                        EmptyStateView(icon: "folder", title: "No local songs",
+                        EmptyStateView(title: "No local songs",
                                        message: "Import audio files from Files to listen offline. Supported: MP3, FLAC, M4A, WAV, OGG and more.")
                         Button("Import files") { showImporter = true }
                             .buttonStyle(.borderedProminent).tint(env.themeState.accent)
@@ -1519,7 +1515,7 @@ public struct HistoryView: View {
                 LazyVStack(alignment: .leading, spacing: 6) {
                     let groups = grouped
                     if groups.isEmpty {
-                        EmptyStateView(icon: "clock", title: "No history yet",
+                        EmptyStateView(title: "No history yet",
                                        message: env.settings.pauseListeningHistory ? "Listening history is paused in Settings → Privacy." : "Songs you play will appear here.")
                     }
                     ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
@@ -1564,7 +1560,7 @@ public struct HistoryView: View {
         if isLoadingRemote {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if remoteSections.isEmpty {
-            EmptyStateView(icon: "wifi.exclamationmark", title: "Couldn't load YouTube history",
+            EmptyStateView(title: "Couldn't load YouTube history",
                            message: env.settings.isLoggedIn ? "Check your connection and try again." : "Sign in to see your YouTube Music history.",
                            retryTitle: "Retry") {
                 Task {
@@ -1616,7 +1612,7 @@ public struct HistoryDetailView: View {
                     }
                 }
             } else {
-                EmptyStateView(icon: "exclamationmark.triangle", title: "Song not found")
+                EmptyStateView(title: "Song not found")
             }
         }
         .navigationTitle("Song details")
@@ -1686,7 +1682,7 @@ public struct AccountView: View {
                         .padding(.horizontal, 16)
                     }
                     if !isLoading, sections.isEmpty {
-                        EmptyStateView(icon: "person.crop.circle", title: env.settings.isLoggedIn ? "Nothing here" : "Not signed in",
+                        EmptyStateView(title: env.settings.isLoggedIn ? "Nothing here" : "Not signed in",
                                        message: env.settings.isLoggedIn ? "Your YouTube Music library is empty." : "Sign in to sync your YouTube Music library.")
                     }
                 }

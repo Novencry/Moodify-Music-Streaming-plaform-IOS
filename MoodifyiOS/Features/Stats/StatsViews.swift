@@ -66,7 +66,7 @@ public struct StatsView: View {
                 headerSection
                 periodControls
                 if snapshot.totalPlays == 0 {
-                    EmptyStateView(icon: "chart.bar", title: "No listening yet in this period",
+                    EmptyStateView(title: "No listening yet in this period",
                                    message: "Play some music and your stats will build up here.")
                 } else {
                     totalsCards(snapshot)
@@ -376,7 +376,7 @@ public struct YearInMusicView: View {
             LazyVStack(alignment: .leading, spacing: 16) {
                 yearHeader
                 if snapshot.totalPlays == 0 {
-                    EmptyStateView(icon: "chart.bar", title: "No listening in \(selectedYear)",
+                    EmptyStateView(title: "No listening in \(selectedYear)",
                                    message: "Your highlights for this year will appear here.")
                 } else {
                     heroCard(snapshot)

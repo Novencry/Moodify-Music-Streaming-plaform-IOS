@@ -502,7 +502,7 @@ public struct ModulesSettingsView: View {
             }
             if env.modules.modules.isEmpty {
                 Section {
-                    EmptyStateView(icon: "puzzlepiece.extension", title: "No modules installed",
+                    EmptyStateView(title: "No modules installed",
                                    message: "Install a Moodify module package to extend playback, search and lyrics.")
                 }
             }
@@ -727,7 +727,7 @@ public struct UpdatesSettingsView: View {
         .navigationTitle("Updates")
         .task {
             isLoading = true
-            if let r = try? await GitHubReleases.fetch(owner: "Novencry", repo: "Moodify-Music-Streaming-plaform-Android", limit: 10) {
+            if let r = try? await GitHubReleases.fetch(limit: 10) {
                 releases = r
             } else { errorText = "Couldn't reach GitHub." }
             isLoading = false
@@ -752,7 +752,7 @@ public struct ChangelogView: View {
         }
         .navigationTitle("Changelog")
         .task {
-            releases = (try? await GitHubReleases.fetch(owner: "Novencry", repo: "Moodify-Music-Streaming-plaform-Android", limit: 20)) ?? []
+            releases = (try? await GitHubReleases.fetch(limit: 20)) ?? []
         }
     }
 }
@@ -801,7 +801,7 @@ public struct HiddenPlaylistsView: View {
         Group {
             let hidden = env.library.allPlaylists(includeHidden: true).filter(\.hidden)
             if hidden.isEmpty {
-                EmptyStateView(icon: "eye.slash", title: "No hidden playlists")
+                EmptyStateView(title: "No hidden playlists")
             } else {
                 List {
                     ForEach(hidden, id: \.id) { pl in

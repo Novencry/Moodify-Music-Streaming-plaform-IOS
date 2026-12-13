@@ -172,37 +172,34 @@ public struct SectionHeader: View {
 }
 
 public struct EmptyStateView: View {
-    public var icon: String = "music.note"
     public var title: String
     public var message: String?
     public var retryTitle: String?
     public var onRetry: (() -> Void)?
 
-    public init(icon: String = "music.note", title: String, message: String? = nil,
+    public init(title: String, message: String? = nil,
                 retryTitle: String? = nil, onRetry: (() -> Void)? = nil) {
-        self.icon = icon; self.title = title; self.message = message
+        self.title = title; self.message = message
         self.retryTitle = retryTitle; self.onRetry = onRetry
     }
 
     public var body: some View {
-        VStack(spacing: 14) {
-            Image(systemName: icon)
-                .font(.system(size: 52, weight: .light))
-                .foregroundStyle(.secondary)
-                .frame(width: 110, height: 110)
-                .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-            Text(title).font(.system(size: 18, weight: .semibold))
+        VStack(spacing: 8) {
+            Text(title).font(.system(size: 17, weight: .semibold))
                 .multilineTextAlignment(.center)
             if let message {
                 Text(message).font(.system(size: 14)).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
+                    .frame(maxWidth: 300)
             }
             if let retryTitle, let onRetry {
                 Button(retryTitle, action: onRetry)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
+                    .padding(.top, 8)
             }
         }
-        .padding(32)
+        .padding(.horizontal, 32)
+        .padding(.vertical, 72)
         .frame(maxWidth: .infinity)
     }
 }
@@ -417,7 +414,7 @@ public struct AddToPlaylistSheet: View {
         NavigationStack {
             List {
                 if env.library.allPlaylists().isEmpty {
-                    EmptyStateView(icon: "list.bullet.rectangle", title: "No playlists yet", message: "Create your first playlist to organize music.")
+                    EmptyStateView(title: "No playlists yet", message: "Create your first playlist to organize music.")
                 }
                 ForEach(env.library.allPlaylists(), id: \.id) { pl in
                     Button {
