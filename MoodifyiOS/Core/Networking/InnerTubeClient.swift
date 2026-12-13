@@ -1013,7 +1013,7 @@ public enum YTRendererParser {
                     if let first = parts.first { artists = [ArtistRef(id: first, name: first)] }
                     if parts.count >= 2 { albumTitle = parts[1] }
                 }
-            } else if i == 2 {
+            } else if i == 2, !text.isEmpty, !isMetadataToken(text) {
                 albumTitle = text
                 if let first = runArr.first, let ep = first["navigationEndpoint"] as? [String: Any],
                    let browse = ep["browseEndpoint"] as? [String: Any] { albumId = browse["browseId"] as? String }

@@ -35,6 +35,15 @@ Not released.
 - Home loaded its feed three to four times at once.
 - The Home top bar had no background, so scrolled content showed through
   it.
+- **Library and theme changes did not refresh the screen.** Like settings,
+  library and theme changes were not forwarded to `AppEnvironment`, so a new
+  playlist did not appear until the screen was reopened.
+- Play counts were saved as album names (for example an album called
+  "2.5M plays"), which filled the Library with fake albums.
+- Detail page headers were left aligned in some places (Downloaded) and
+  centered in others. They are now always centered.
+- The "Import files" button on Local files was cut off at the left edge.
+- The floating tab bar rose above the keyboard while typing.
 
 ### Changed
 - **Onboarding**: one smooth page animation instead of two stacked ones,
@@ -54,9 +63,47 @@ Not released.
   shows the real "Browse all" categories.
 - **Empty states** across the app are plain text with a quiet, centered
   button instead of a large icon in a rounded box.
+- **Library** is one plain list, like the desktop Library: pinned Liked
+  Songs, Downloaded and Local files, then your playlists (newest first),
+  albums and artists. One row holds the Playlists, Albums and Artists chips
+  and a + that names a new playlist in a standard alert. Pinned rows use
+  neutral gray tiles, and subtitles are just the song count.
+- **Settings** is a plain grouped list. The four tinted cards are now
+  ordinary rows, the duplicate arrow on the Log in row is gone, and the
+  pages are grouped as General, Connections, Storage and About. Footnotes
+  that described Android or internal porting notes were rewritten or
+  removed, along with their em dashes.
+- Playlist pages lost a stray menu icon that repeated the Shuffle button and
+  the top-right menu. "Downloads" is now "Downloaded" to match the Library
+  row, and "Clear all downloads" only shows when something is downloaded.
 
 ### Removed
 - Deezer, Catalogs and RSS Podcasts cards on Home. Deezer always failed to
   load, and none of the three are on the desktop Home.
 - The search results "sort" menu, which only reversed the list, and the
   separate search results page it lived on.
+- Library Podcasts and Spotify chips, the Songs chip, the Cached and My Top
+  pages, the "Most played album" spotlight and the "Top mixes" list. None of
+  them are in the desktop Library; listening stats stay under Settings >
+  Stats.
+- Library search, sort and playlist tag filters, plus the tag manager. A tag
+  could only be created from the tag row, which only appeared once a tag
+  existed, so on a new install tags could never be made.
+- Settings controls that nothing in the app reads, or that did nothing:
+  - Whole pages: Canvas, CarPlay settings, Media Notification, Spotify,
+    Alternate app icons (no alternate icons are registered) and Changelog
+    (it repeated Updates).
+  - Appearance: seek slider style, haptics, and the background brightness
+    slider.
+  - Playback: skip silence, pause when muted, default sleep timer, and the
+    Equalizer button (its bands never reach the audio).
+  - Content: hide explicit songs and hide videos.
+  - Integrations: "Show Spotify playlists in Library"; Discord's activity
+    name, details and state fields and its "Authorize in browser" button
+    (the redirect was never handled).
+  - Proxy (was Internet): the DNS over HTTPS field.
+  - Developer: "View diagnostics log", which showed a fixed sentence.
+  - The always-on "Permissions available" banner.
+- The Deezer, Catalogs and RSS Podcasts pages, the settings that only fed
+  them (Jamendo client ID, RSS auto-download, Together bearer token) and the
+  RSS podcasts storage row. "Moodify" settings is now "DJ".

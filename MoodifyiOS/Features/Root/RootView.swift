@@ -50,12 +50,10 @@ public enum AppRoute: Hashable {
     case spotifyPlaylist(String)
     case spotifyLiked
     case podcast(String)                     // browseId
-    case rssPodcasts, deezer, catalogs
     case browse(String, String)              // browseId, title
     case youTubeBrowse(id: String, title: String, params: String? = nil)
-    case localSongs, downloads, cachePlaylist
+    case localSongs, downloads
     case autoPlaylist(String)                // liked | downloaded
-    case topPlaylist
     case musicRecognition, login, together
     case historyDetail(String)
 }
@@ -145,6 +143,7 @@ public struct RootView: View {
             .animation(env.settings.disableAnimations ? nil : .spring(response: 0.35, dampingFraction: 0.85), value: env.audio.currentSong?.id)
             .animation(env.settings.disableAnimations ? nil : .spring(response: 0.35, dampingFraction: 0.85), value: currentPath.isEmpty)
         }
+        .ignoresSafeArea(.keyboard, edges: .bottom)
         .background(backgroundForTab)
         .fullScreenCover(isPresented: $showPlayer) {
             PlayerView(onDismiss: { showPlayer = false })
@@ -276,12 +275,6 @@ public struct RootDestinationView: View {
             SpotifyLikedView()
         case .podcast(let id):
             PodcastDetailView(podcastID: id)
-        case .rssPodcasts:
-            RSSPodcastsView()
-        case .deezer:
-            DeezerView()
-        case .catalogs:
-            CatalogsView()
         case .browse(let id, let title):
             BrowseGridView(browseID: id, title: title)
         case .youTubeBrowse(let id, let title, let params):
@@ -290,12 +283,8 @@ public struct RootDestinationView: View {
             LocalSongsView()
         case .downloads:
             DownloadsView()
-        case .cachePlaylist:
-            CachePlaylistView()
         case .autoPlaylist(let kind):
             AutoPlaylistView(kind: kind)
-        case .topPlaylist:
-            TopPlaylistView()
         case .musicRecognition:
             MusicRecognitionView()
         case .login:

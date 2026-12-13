@@ -1,6 +1,5 @@
-// Moodify iOS — Integrations / Backup / Modules / Developer / About settings
-// Mirrors Android settings/{integration,ai,moodify,internet,lastfm,discord,backup,modules,...}
-// GPL-3.0 — see LICENSE / NOTICE.md
+// Moodify iOS: Integrations, Backup, Modules, Developer and About settings
+// GPL-3.0, see LICENSE / NOTICE.md
 
 import SwiftUI
 import UniformTypeIdentifiers
@@ -17,10 +16,8 @@ public struct IntegrationsSettingsView: View {
                 NavigationLink("Last.fm") { LastFMSettingsView().environmentObject(env) }
                 NavigationLink("ListenBrainz") { ListenBrainzSettingsView().environmentObject(env) }
             }
-            Section("Presence & sync") {
+            Section("Presence") {
                 NavigationLink("Discord Rich Presence") { DiscordSettingsView().environmentObject(env) }
-                NavigationLink("Spotify") { SpotifySettingsView().environmentObject(env) }
-                Toggle("Show Spotify playlists in Library", isOn: Binding(get: { env.settings.showSpotifyPlaylists }, set: { env.settings.showSpotifyPlaylists = $0 }))
             }
             Section("Together") {
                 NavigationLink("Music Together") { TogetherView().environmentObject(env) }
@@ -129,94 +126,26 @@ public struct LastFMSettingsView: View {
 
 public struct DiscordSettingsView: View {
     @EnvironmentObject private var env: AppEnvironment
-    @State private var name = "Moodify"
-    @State private var details = ""
-    @State private var state = ""
     @State private var message: String?
 
     public var body: some View {
         Form {
             Section {
                 Toggle("Enable Discord Rich Presence", isOn: Binding(get: { env.settings.discordEnabled }, set: { env.settings.discordEnabled = $0 }))
-                SecureField("Discord access token (sideload)", text: Binding(get: { env.settings.discordAccessToken }, set: { env.settings.discordAccessToken = $0 }))
-                Text("Android uses OAuth → gateway WebSocket with app id 1471077862894207160. On iOS paste a user OAuth token (identify scope) in the debug build, or leave blank to disable.")
-                    .font(.footnote).foregroundStyle(.secondary)
-                Button("Authorize in browser") {
-                    if let url = URL(string: "https://discord.com/oauth2/authorize?client_id=1471077862894207160&redirect_uri=discord-1471077862894207160%3A%2F%2Fauth&response_type=code&scope=identify") {
-                        UIApplication.shared.open(url)
-                    }
-                }
+                SecureField("Discord access token", text: Binding(get: { env.settings.discordAccessToken }, set: { env.settings.discordAccessToken = $0 }))
                 Toggle("Show when paused", isOn: Binding(get: { env.settings.discordShowWhenPaused }, set: { env.settings.discordShowWhenPaused = $0 }))
-            }
-            Section("Activity template") {
-                TextField("Activity name", text: $name)
-                TextField("Details (default: song title)", text: $details)
-                TextField("State (default: artist)", text: $state)
             }
             Section {
                 if let message { Text(message).font(.footnote).foregroundStyle(.secondary) }
                 Button("Reconnect presence") {
                     env.disconnectDiscord()
                     env.connectDiscordIfEnabled()
-                    message = "Reconnecting…"
+                    message = "Reconnecting"
                 }
                 .disabled(!env.discord.isEnabled)
             }
         }
         .navigationTitle("Discord")
-        .onAppear {
-            name = UserDefaults.standard.string(forKey: "discordActivityName") ?? "Moodify"
-            details = UserDefaults.standard.string(forKey: "discordActivityDetails") ?? ""
-            state = UserDefaults.standard.string(forKey: "discordActivityState") ?? ""
-        }
-        .onChange(of: name) { _, v in UserDefaults.standard.set(v, forKey: "discordActivityName") }
-        .onChange(of: details) { _, v in UserDefaults.standard.set(v, forKey: "discordActivityDetails") }
-        .onChange(of: state) { _, v in UserDefaults.standard.set(v, forKey: "discordActivityState") }
-    }
-}
-
-// MARK: - Spotify settings
-
-public struct SpotifySettingsView: View {
-    @EnvironmentObject private var env: AppEnvironment
-    @State private var showWebAuth = false
-    @State private var message: String?
-
-    public var body: some View {
-        Form {
-            Section {
-                if env.spotify.isConnected {
-                    LabeledContent("Connected as", value: env.spotify.accountName ?? "Spotify user")
-                    Button("Disconnect Spotify", role: .destructive) { env.spotify.disconnect() }
-                } else if env.spotify.hasClientID {
-                    Button("Connect Spotify") {
-                        if let url = env.spotify.authorizeURL() {
-                            UIApplication.shared.open(url)
-                            message = "Complete sign-in in the browser; you'll return here via the moodify-spotify:// redirect."
-                        }
-                    }
-                } else {
-                    Text("Add SPOTIFY_CLIENT_ID (and register the moodify-spotify://callback redirect) in Info.plist / Config to enable Spotify. See docs/PORTING_MAP.md.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                if let message { Text(message).font(.footnote).foregroundStyle(.secondary) }
-            }
-            Section {
-                Text("Android scrapes sp_dc cookies into a reverse-engineered client; iOS uses the official Web API + PKCE OAuth (documented deviation). Playlists resolve to YouTube Music streams via the shared matcher.")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-        }
-        .navigationTitle("Spotify")
-        .onOpenURL { url in
-            if url.scheme == "moodify-spotify" {
-                Task {
-                    do {
-                        try await env.spotify.handleRedirect(url: url)
-                        message = "Connected ✓"
-                    } catch { message = error.localizedDescription }
-                }
-            }
-        }
     }
 }
 
@@ -238,13 +167,13 @@ public struct AiIntegrationSettingsView: View {
                 SecureField("API key", text: Binding(get: { env.settings.aiApiKey }, set: { env.settings.aiApiKey = $0 }))
                 TextField("Model (blank = provider default)", text: Binding(get: { env.settings.aiModel }, set: { env.settings.aiModel = $0 }))
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
-                Text("Default endpoint: \(env.settings.aiProvider.defaultBaseURL.isEmpty ? "—" : env.settings.aiProvider.defaultBaseURL)")
+                Text("Default endpoint: \(env.settings.aiProvider.defaultBaseURL.isEmpty ? "none" : env.settings.aiProvider.defaultBaseURL)")
                     .font(.caption).foregroundStyle(.secondary)
                 Button {
                     isValidating = true
                     Task {
                         let ok = await env.ai.validate()
-                        validationMessage = ok ? "✓ Provider responded" : "✗ Couldn't reach provider — check endpoint/key/model"
+                        validationMessage = ok ? "Provider responded" : "Couldn't reach the provider. Check the endpoint, key and model."
                         isValidating = false
                     }
                 } label: {
@@ -255,11 +184,11 @@ public struct AiIntegrationSettingsView: View {
                 }
             }
             Section {
-                Text("Powers Prompt playlists, DJ intros, lyric translation and the AI content filter. Groq works as Custom: endpoint https://api.groq.com/openai/v1, model openai/gpt-oss-120b.")
+                Text("Used by Make a playlist, DJ intros and lyric translation. You need your own API key.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
-        .navigationTitle("AI Integration")
+        .navigationTitle("AI provider")
     }
 }
 
@@ -275,21 +204,8 @@ public struct MoodifySettingsView: View {
                 Toggle("Speak DJ intros (TTS)", isOn: Binding(get: { env.settings.djTTSEnabled }, set: { env.settings.djTTSEnabled = $0 }))
                 Button("Clear DJ history", role: .destructive) { showClearDJ = true }
             }
-            Section("Podcasts") {
-                Toggle("Auto-download latest RSS episode", isOn: Binding(get: { env.settings.podcastAutoDownload }, set: { env.settings.podcastAutoDownload = $0 }))
-            }
-            Section("Catalogs") {
-                TextField("Jamendo client ID (free at jamendo.com)", text: Binding(get: { env.settings.jamendoClientID }, set: { env.settings.jamendoClientID = $0 }))
-                    .textInputAutocapitalization(.never).autocorrectionDisabled()
-                SecureField("Together bearer token", text: Binding(get: { env.settings.togetherBearerToken }, set: { env.settings.togetherBearerToken = $0 }))
-            }
-            Section {
-                NavigationLink(value: AppRoute.deezer) { Label("Open Deezer", systemImage: "chart.bar.fill") }
-                NavigationLink(value: AppRoute.catalogs) { Label("Open Catalogs", systemImage: "square.grid.2x2.fill") }
-                NavigationLink(value: AppRoute.rssPodcasts) { Label("Open RSS Podcasts", systemImage: "rss") }
-            }
         }
-        .navigationTitle("Moodify")
+        .navigationTitle("DJ")
         .confirmationDialog("Clear DJ skip history?", isPresented: $showClearDJ, titleVisibility: .visible) {
             Button("Clear", role: .destructive) { env.dj.clearDJHistory() }
             Button("Cancel", role: .cancel) {}
@@ -309,61 +225,14 @@ public struct InternetSettingsView: View {
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                 Stepper("Proxy port: \(env.settings.proxyPort)", value: Binding(get: { env.settings.proxyPort }, set: { env.settings.proxyPort = $0 }), in: 0...65535, step: 1)
             }
-            Section("DNS over HTTPS") {
-                TextField("Custom DoH URL (optional)", text: Binding(get: { env.settings.dohURL }, set: { env.settings.dohURL = $0 }))
-                    .textInputAutocapitalization(.never).autocorrectionDisabled()
-            }
             Section {
-                Text("URLSession honors system proxies; a per-app proxy/DoH override is limited on iOS (documented in PORTING_MAP). Stream bypass for googlevideo is the default.")
+                Text("Applies to YouTube Music requests. Leave the host empty to use the system proxy.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
-        .navigationTitle("Internet")
+        .navigationTitle("Proxy")
     }
 }
-
-// MARK: - CarPlay settings
-
-public struct CarPlaySettingsView: View {
-    @State private var onlineRecs = true
-    @State private var voiceSearch = true
-    @State private var localSongs = true
-    @State private var primaryAction = "like"
-    @State private var secondaryAction = "radio"
-
-    public var body: some View {
-        Form {
-            Section {
-                Toggle("Online recommendations", isOn: $onlineRecs)
-                Toggle("Voice search", isOn: $voiceSearch)
-                Toggle("Local songs", isOn: $localSongs)
-            }
-            Section("Primary / secondary actions") {
-                Picker("Primary", selection: $primaryAction) {
-                    Text("Like").tag("like"); Text("Start radio").tag("radio"); Text("Shuffle").tag("shuffle"); Text("Repeat").tag("repeat"); Text("None").tag("none")
-                }
-                Picker("Secondary", selection: $secondaryAction) {
-                    Text("Like").tag("like"); Text("Start radio").tag("radio"); Text("Shuffle").tag("shuffle"); Text("Repeat").tag("repeat"); Text("None").tag("none")
-                }
-            }
-            Section {
-                Text("CarPlay mirrors the Android Auto tree (Home quick picks, Library playlists, Liked, Downloaded, Recent, Search). The CarPlay capability/entitlement must be enabled for your app ID in Xcode (Apple approval for distribution; sideload/personal teams can request it for development).")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-        }
-        .navigationTitle("CarPlay")
-        .onAppear {
-            onlineRecs = UserDefaults.standard.object(forKey: "carOnlineRecommendations") as? Bool ?? true
-            voiceSearch = UserDefaults.standard.object(forKey: "carVoiceSearch") as? Bool ?? true
-            localSongs = UserDefaults.standard.object(forKey: "carLocalSongs") as? Bool ?? true
-        }
-        .onChange(of: onlineRecs) { _, v in UserDefaults.standard.set(v, forKey: "carOnlineRecommendations") }
-        .onChange(of: voiceSearch) { _, v in UserDefaults.standard.set(v, forKey: "carVoiceSearch") }
-        .onChange(of: localSongs) { _, v in UserDefaults.standard.set(v, forKey: "carLocalSongs") }
-    }
-}
-
-// MARK: - Backup & restore
 
 public struct BackupRestoreView: View {
     @EnvironmentObject private var env: AppEnvironment
@@ -397,9 +266,9 @@ public struct BackupRestoreView: View {
                 }
             }
             Section("Restore") {
-                Button("Choose backup file…") { showImporter = true }
+                Button("Choose backup file") { showImporter = true }
                 if let plan = pendingPlan {
-                    Text(plan.hasManifest ? "✓ Manifest verified (\(plan.manifest?.entries.count ?? 0) entries)" : "Legacy backup (no manifest) — will restore without verification")
+                    Text(plan.hasManifest ? "Manifest verified (\(plan.manifest?.entries.count ?? 0) entries)" : "Older backup without a manifest. It will restore without verification.")
                         .font(.footnote).foregroundStyle(.secondary)
                     Button("Restore library + settings now") {
                         Task { await applyRestore() }
@@ -426,7 +295,7 @@ public struct BackupRestoreView: View {
                 Section { Text(message).font(.footnote).foregroundStyle(.secondary) }
             }
             Section {
-                Text("Verified format: ZIP + manifest.json (SHA-256 per entry, verified before anything is applied — same as Android). Legacy backups without a manifest still restore.")
+                Text("Backups are checked before anything is restored. Older backups without a manifest still restore.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
@@ -475,7 +344,7 @@ public struct BackupRestoreView: View {
         isWorking = true
         defer { isWorking = false }
         do {
-            progressText = "Applying…"
+            progressText = "Applying"
             try env.backup.applyRestore(plan: plan, categories: categories.isEmpty ? [.library, .settings] : categories)
             progressText = "Restore complete. Restart the app for settings to fully reload."
             pendingPlan = nil
@@ -531,7 +400,7 @@ public struct ModulesSettingsView: View {
                 .onMove { offsets, dest in env.modules.move(fromOffsets: offsets, toOffset: dest) }
             }
             Section {
-                Button("Install module (.zip)…") { showImporter = true }
+                Button("Install module (.zip)") { showImporter = true }
                 if let installMessage {
                     Text(installMessage).font(.footnote).foregroundStyle(.secondary)
                 }
@@ -640,12 +509,10 @@ public struct ModuleDetailSheet: View {
 
 public struct DeveloperSettingsView: View {
     @EnvironmentObject private var env: AppEnvironment
-    @State private var showLog = false
 
     public var body: some View {
         Form {
             Section {
-                Button("View diagnostics log") { showLog = true }
                 Button("Export diagnostics JSON") {
                     let payload: [String: Any] = [
                         "app": "Moodify iOS", "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?",
@@ -662,20 +529,11 @@ public struct DeveloperSettingsView: View {
                 Button("Clear URL cache", role: .destructive) { URLCache.shared.removeAllCachedResponses() }
             }
             Section {
-                Text("The Android in-app logcat/log viewer has no iOS equivalent; diagnostics JSON above covers support needs. Nerd-stats overlays are not ported.")
+                Text("Export copies a short JSON summary to the clipboard.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
         .navigationTitle("Developer")
-        .sheet(isPresented: $showLog) {
-            NavigationStack {
-                Text("Logs are written to the system console (os_log, subsystem com.moodify.player) and visible in Xcode's console during sideload debugging.")
-                    .padding()
-                    .navigationTitle("Diagnostics")
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { showLog = false } } }
-            }
-            .presentationDetents([.medium])
-        }
     }
 }
 
@@ -687,10 +545,6 @@ public struct UpdatesSettingsView: View {
 
     public var body: some View {
         Form {
-            Section {
-                Text("iOS has no sideload APK updater — updates ship by reinstalling the new build (TestFlight/sideload). This screen mirrors Android's release check for reference.")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
             if isLoading {
                 Section { ProgressView().frame(maxWidth: .infinity) }
             } else if let errorText {
@@ -720,9 +574,6 @@ public struct UpdatesSettingsView: View {
                     }
                 }
             }
-            Section {
-                NavigationLink("Changelog") { ChangelogView().environmentObject(env) }
-            }
         }
         .navigationTitle("Updates")
         .task {
@@ -731,28 +582,6 @@ public struct UpdatesSettingsView: View {
                 releases = r
             } else { errorText = "Couldn't reach GitHub." }
             isLoading = false
-        }
-    }
-}
-
-public struct ChangelogView: View {
-    @EnvironmentObject private var env: AppEnvironment
-    @State private var releases: [GitHubRelease] = []
-
-    public var body: some View {
-        List {
-            ForEach(releases, id: \.tagName) { rel in
-                Section(rel.name ?? rel.tagName) {
-                    Text(rel.body ?? "No release notes.").font(.system(size: 14))
-                    if let pub = rel.publishedAt {
-                        Text(pub).font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-            }
-        }
-        .navigationTitle("Changelog")
-        .task {
-            releases = (try? await GitHubReleases.fetch(limit: 20)) ?? []
         }
     }
 }
@@ -786,7 +615,7 @@ public struct AboutView: View {
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Section("Licenses") {
-                Text("GPL-3.0 (see LICENSE). Bundled components: AVFoundation, JavaScriptCore, ShazamKit, SwiftData — all Apple frameworks. No third-party SDKs are linked in the iOS build.")
+                Text("GPL-3.0 (see LICENSE). Bundled components: AVFoundation, JavaScriptCore, ShazamKit, SwiftData, all Apple frameworks. No third-party SDKs are linked in the iOS build.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
@@ -820,65 +649,5 @@ public struct HiddenPlaylistsView: View {
             }
         }
         .navigationTitle("Hidden Playlists")
-    }
-}
-
-public struct IconSettingsView: View {
-    @EnvironmentObject private var env: AppEnvironment
-    @State private var selectedIcon: String?
-
-    private let icons: [(String, String)] = [
-        ("Default", ""),
-        ("Moodify Red", "AppIconRed"),
-        ("Midnight", "AppIconMidnight"),
-        ("Gold Wave", "AppIconGold"),
-    ]
-
-    public var body: some View {
-        Form {
-            Section {
-                Text("Alternate icons mirror Android's icon packs. Add matching icon sets to Assets.xcassets (AppIconRed, AppIconMidnight, AppIconGold) — missing sets fall back to the default icon.")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-            Section("Icons") {
-                ForEach(icons, id: \.1) { label, name in
-                    HStack(spacing: 12) {
-                        RoundedRectangle(cornerRadius: 12)
-                            .fill(iconColor(name))
-                            .frame(width: 48, height: 48)
-                            .overlay(Image(systemName: "waveform").foregroundStyle(.white))
-                        Text(label)
-                        Spacer()
-                        if (selectedIcon ?? "") == name {
-                            Image(systemName: "checkmark.circle.fill").foregroundStyle(env.themeState.accent)
-                        }
-                    }
-                    .contentShape(Rectangle())
-                    .onTapGesture { apply(name) }
-                }
-            }
-        }
-        .navigationTitle("App Icons")
-        .onAppear {
-            selectedIcon = UIApplication.shared.alternateIconName
-        }
-    }
-
-    private func iconColor(_ name: String) -> Color {
-        switch name {
-        case "AppIconMidnight": return Color(hex: "#2C3E50")
-        case "AppIconGold": return Color(hex: "#F5B544")
-        default: return Color(hex: "#FA2D48")
-        }
-    }
-
-    private func apply(_ name: String) {
-        // nil resets to primary icon
-        UIApplication.shared.setAlternateIconName(name.isEmpty ? nil : name) { error in
-            if let error {
-                print("[MoodifyIcon] \(error.localizedDescription)")
-            }
-        }
-        selectedIcon = name
     }
 }
