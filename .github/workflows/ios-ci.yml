@@ -78,6 +78,38 @@ jobs:
           grep -E "BUILD SUCCEEDED" build.log
           tail -n 20 build.log
 
+      # Unsigned *device* build packaged as a sideloadable .ipa for
+      # AltStore/SideStore (Windows/Linux companions sign it with a free
+      # Apple ID at install time — no Mac required on the user's side).
+      - name: Build unsigned device .ipa (AltStore/SideStore sideload)
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project MoodifyiOS.xcodeproj \
+            -scheme MoodifyiOS \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            > build-device.log 2>&1 || { echo "=== device build failed; errors ==="; grep -E "error:" build-device.log | sort -u | head -n 200; echo "=== tail ==="; tail -n 250 build-device.log; exit 1; }
+          grep -E "BUILD SUCCEEDED" build-device.log
+          APP=$(find ~/Library/Developer/Xcode/DerivedData -name 'MoodifyiOS.app' -path '*Debug-iphoneos*' | head -1)
+          echo "Device app: $APP"
+          test -n "$APP"
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/Payload/"
+          (cd "$RUNNER_TEMP" && zip -qry MoodifyiOS-unsigned.ipa Payload)
+          ls -lh "$RUNNER_TEMP/MoodifyiOS-unsigned.ipa"
+
+      - name: Upload unsigned .ipa artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MoodifyiOS-unsigned-ipa
+          path: ${{ runner.temp }}/MoodifyiOS-unsigned.ipa
+          if-no-files-found: warn
+
       - name: Run unit tests (if test target present)
         run: |
           if xcodebuild -project MoodifyiOS.xcodeproj -list | grep -q MoodifyiOSTests; then
