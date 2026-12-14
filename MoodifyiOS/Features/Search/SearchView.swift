@@ -11,7 +11,7 @@ import SwiftUI
 public struct SearchTabView: View {
     @EnvironmentObject private var env: AppEnvironment
     @State private var selectedSeg = 0
-    @State private var genres: [BrowseSection] = []
+    @State private var genres: [MoodCategory] = []
     @State private var suggestions: [BrowseSection] = []
     @State private var isLoading = true
     @State private var loadError: String?
@@ -50,7 +50,7 @@ public struct SearchTabView: View {
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                Text("Search YouTube Music").foregroundStyle(.secondary)
+                Text("What do you want to play?").foregroundStyle(.secondary)
                 Spacer()
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
@@ -63,73 +63,20 @@ public struct SearchTabView: View {
     @ViewBuilder
     private var exploreContent: some View {
         if genres.isEmpty {
-            EmptyStateView(icon: "music.note.list", title: "Nothing to explore", message: loadError,
+            EmptyStateView(title: "Nothing to explore", message: loadError,
                            retryTitle: "Retry") { Task { await load() } }
         } else {
-            Text("Mood & Genres")
+            Text("Browse all")
                 .font(.system(size: 20, weight: .bold))
                 .padding(.horizontal, 16)
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                ForEach(genreTiles, id: \.id) { tile in
-                    NavigationLink(value: AppRoute.youTubeBrowse(id: tile.id, title: tile.title)) {
-                        ZStack(alignment: .bottomLeading) {
-                            LinearGradient(colors: [tile.color, tile.color.opacity(0.65)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                            if let url = tile.artwork {
-                                AsyncImage(url: url) { img in img.resizable().scaledToFill().opacity(0.45) } placeholder: { Color.clear }
-                                    .frame(height: 86).clipped()
-                            }
-                            Text(tile.title)
-                                .font(.system(size: 17, weight: .bold))
-                                .foregroundStyle(.white)
-                                .padding(12)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .frame(height: 86)
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 16)
+            MoodCategoryGrid(categories: genres)
         }
-    }
-
-    private struct GenreTile: Identifiable {
-        var id: String { title + browseId }
-        var title: String
-        var browseId: String
-        var color: Color
-        var artwork: URL?
-    }
-    private var genreTiles: [GenreTile] {
-        let palette: [Color] = [Color(hex: "#E91E63"), Color(hex: "#9C27B0"), Color(hex: "#3F51B5"), Color(hex: "#009688"),
-                                Color(hex: "#FF9800"), Color(hex: "#F44336"), Color(hex: "#2196F3"), Color(hex: "#4CAF50")]
-        var tiles: [GenreTile] = []
-        for (i, sec) in genres.enumerated() {
-            for pl in sec.playlists {
-                tiles.append(GenreTile(title: pl.title, browseId: pl.id, color: palette[tiles.count % palette.count],
-                                       artwork: pl.thumbnailURL))
-            }
-            for song in sec.songs.prefix(2) {
-                tiles.append(GenreTile(title: song.title, browseId: song.id, color: palette[(i + tiles.count) % palette.count],
-                                       artwork: song.thumbnailURL))
-            }
-        }
-        // Fallback browse ids from generic sections
-        if tiles.isEmpty {
-            for sec in genres {
-                if let bid = sec.browseId, let title = sec.title {
-                    tiles.append(GenreTile(title: title, browseId: bid, color: palette[tiles.count % palette.count], artwork: nil))
-                }
-            }
-        }
-        return Array(tiles.prefix(24))
     }
 
     @ViewBuilder
     private var suggestionsContent: some View {
         if suggestions.isEmpty {
-            EmptyStateView(icon: "sparkles", title: "No suggestions yet", message: loadError,
+            EmptyStateView(title: "No suggestions yet", message: loadError,
                            retryTitle: "Retry") { Task { await load() } }
         } else {
             ForEach(suggestions, id: \.id) { section in
@@ -188,7 +135,7 @@ public struct SearchTabView: View {
 
     private func load() async {
         do {
-            async let g = env.innerTube.moodAndGenres()
+            async let g = env.innerTube.moodCategories()
             async let h = env.innerTube.home()
             let (genreSecs, homeSecs) = try await (g, h)
             await MainActor.run {
@@ -216,8 +163,11 @@ public struct SearchOverlayView: View {
     @State private var isLoading = false
     @State private var showClearConfirm = false
     @State private var debounceTask: Task<Void, Never>?
+    @State private var submittedQuery: String?
 
     public init() {}
+
+    private var trimmedQuery: String { query.trimmingCharacters(in: .whitespaces) }
 
     private var source: Binding<SearchSourcePref> {
         Binding(get: { env.settings.searchSource }, set: { env.settings.searchSource = $0 })
@@ -226,43 +176,21 @@ public struct SearchOverlayView: View {
     public var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                HStack(spacing: 10) {
-                    Button { dismiss() } label: { Image(systemName: "arrow.left").font(.system(size: 17, weight: .semibold)) }
-                    HStack(spacing: 8) {
-                        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                        TextField(source.wrappedValue == .online ? "Search YouTube Music" : "Search library", text: $query)
-                            .focused($focused)
-                            .submitLabel(.search)
-                            .onSubmit { submit() }
-                            .onChange(of: query) { _, v in onQueryChange(v) }
-                        if !query.isEmpty {
-                            Button { query = ""; suggestions = [] } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
-                        }
-                    }
-                    .padding(.horizontal, 12).padding(.vertical, 10)
-                    .background(Color.secondary.opacity(0.12), in: Capsule())
-                    Menu {
-                        Button { source.wrappedValue = .online } label: { Label("YouTube Music", systemImage: "globe") }
-                        Button { source.wrappedValue = .local } label: { Label("Your library", systemImage: "music.note.list") }
-                    } label: {
-                        Image(systemName: source.wrappedValue == .online ? "globe" : "music.note.list")
-                            .font(.system(size: 17))
-                            .frame(width: 40, height: 40)
-                            .background(Color.secondary.opacity(0.12), in: Circle())
-                    }
-                }
-                .padding(.horizontal, 16).padding(.vertical, 10)
-
+                searchBar
                 if query.isEmpty {
                     recentList
                 } else if source.wrappedValue == .local {
                     localList
+                } else if let submittedQuery, submittedQuery == trimmedQuery {
+                    OnlineSearchResultView(query: submittedQuery)
+                        .id(submittedQuery)
                 } else {
                     suggestionsList
                 }
+                Spacer(minLength: 0)
             }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Cancel") { dismiss() } } }
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: AppRoute.self) { RootDestinationView(route: $0) }
         }
         .onAppear {
             focused = true
@@ -270,10 +198,46 @@ public struct SearchOverlayView: View {
         }
     }
 
+    private var searchBar: some View {
+        HStack(spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField(source.wrappedValue == .online ? "What do you want to play?" : "Search your library", text: $query)
+                    .focused($focused)
+                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                    .onSubmit { submit() }
+                    .onChange(of: query) { _, v in onQueryChange(v) }
+                if !query.isEmpty {
+                    Button { query = ""; suggestions = []; submittedQuery = nil; focused = true } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+                Menu {
+                    Picker("Search in", selection: source) {
+                        Text("YouTube Music").tag(SearchSourcePref.online)
+                        Text("Your library").tag(SearchSourcePref.local)
+                    }
+                } label: {
+                    Image(systemName: "line.3.horizontal.decrease")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.horizontal, 12).padding(.vertical, 10)
+            .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            Button("Cancel") { dismiss() }
+                .foregroundStyle(env.themeState.accent)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 8)
+    }
+
     @ViewBuilder
     private var recentList: some View {
         if history.isEmpty {
-            EmptyStateView(icon: "clock", title: "Recent searches will appear here")
+            EmptyStateView(title: "Recent searches will appear here")
         } else {
             HStack {
                 Text("Recent").font(.headline)
@@ -311,7 +275,7 @@ public struct SearchOverlayView: View {
     @ViewBuilder
     private var localList: some View {
         if localResults.isEmpty {
-            EmptyStateView(icon: "magnifyingglass", title: "No local matches",
+            EmptyStateView(title: "No local matches",
                            message: "Nothing in your library matches “\(query)”.")
         } else {
             List {
@@ -331,8 +295,8 @@ public struct SearchOverlayView: View {
         if isLoading {
             VStack { ProgressView().padding(); Spacer() }
         } else if suggestions.isEmpty {
-            EmptyStateView(icon: "magnifyingglass", title: "Start typing to search",
-                           message: "Press search to see full results for “\(query)”.")
+            EmptyStateView(title: "Press Search to see results",
+                           message: "Results for “\(trimmedQuery)” will show here.")
         } else {
             List {
                 ForEach(suggestions, id: \.self) { s in
@@ -350,6 +314,7 @@ public struct SearchOverlayView: View {
     }
 
     private func onQueryChange(_ v: String) {
+        if v.trimmingCharacters(in: .whitespaces) != submittedQuery { submittedQuery = nil }
         debounceTask?.cancel()
         guard source.wrappedValue == .online else { localSearch(v); return }
         debounceTask = Task {
@@ -374,9 +339,12 @@ public struct SearchOverlayView: View {
         if !env.settings.pauseSearchHistory {
             env.library.recordSearch(q)
         }
-        // Hand off to the results screen via route notification + dismiss overlay.
-        NotificationCenter.default.post(name: .moodifyPushRoute, object: AppRoute.onlineSearch(q))
-        dismiss()
+        history = env.library.searchHistory()
+        if source.wrappedValue == .online {
+            debounceTask?.cancel()
+            submittedQuery = q
+            focused = false
+        }
     }
 }
 
@@ -389,16 +357,13 @@ public struct OnlineSearchResultView: View {
     @State private var result: SearchPageResult?
     @State private var isLoading = true
     @State private var loadError: String?
-    @State private var sortDescending = false
     @State private var isLoadingMore = false
 
     public init(query: String) { self.query = query }
 
-    private var filterChips: [(YTSearchFilter, String, String)] {
-        [(.all, "All", "magnifyingglass"), (.song, "Songs", "music.note"),
-         (.video, "Videos", "play.rectangle"), (.album, "Albums", "square.stack"),
-         (.artist, "Artists", "person"), (.podcast, "Podcasts", "podcast"),
-         (.featuredPlaylist, "Featured", "star"), (.communityPlaylist, "Community", "person.2")]
+    private var filterChips: [(YTSearchFilter, String)] {
+        [(.all, "All"), (.song, "Songs"), (.video, "Videos"), (.album, "Albums"),
+         (.artist, "Artists"), (.featuredPlaylist, "Playlists"), (.podcast, "Podcasts")]
     }
 
     public var body: some View {
@@ -406,12 +371,12 @@ public struct OnlineSearchResultView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(Array(filterChips.enumerated()), id: \.offset) { _, chip in
-                        let (f, title, icon) = chip
+                        let (f, title) = chip
                         Button {
                             filter = f
                             Task { await load() }
                         } label: {
-                            Label(title, systemImage: icon)
+                            Text(title)
                                 .font(.system(size: 14, weight: .semibold))
                                 .padding(.horizontal, 12).padding(.vertical, 7)
                                 .background(filter == f ? env.themeState.accent : Color.secondary.opacity(0.15), in: Capsule())
@@ -425,15 +390,6 @@ public struct OnlineSearchResultView: View {
             }
             content
         }
-        .navigationTitle(query)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button(sortDescending ? "Sort: Title A–Z" : "Sort: Title Z–A") { sortDescending.toggle() }
-                } label: { Image(systemName: "arrow.up.arrow.down") }
-            }
-        }
         .task { await load() }
         .refreshable { await load() }
     }
@@ -443,8 +399,11 @@ public struct OnlineSearchResultView: View {
         if isLoading {
             ScrollView { VStack(spacing: 0) { ForEach(0..<6, id: \.self) { _ in ShimmerRow() } } }
         } else if let loadError, result == nil {
-            EmptyStateView(icon: "wifi.exclamationmark", title: "Search failed", message: loadError,
+            EmptyStateView(title: "Search failed", message: loadError,
                            retryTitle: "Retry") { Task { await load() } }
+        } else if let result, result.isEmpty {
+            EmptyStateView(title: "No results for “\(query)”",
+                           message: "Check the spelling or try different words.")
         } else if let result {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 4) {
@@ -487,8 +446,7 @@ public struct OnlineSearchResultView: View {
     @ViewBuilder
     private func songsList(_ songs: [MediaSong]) -> some View {
         if !songs.isEmpty {
-            let sorted = sortDescending ? Array(songs.reversed()) : songs
-            ForEach(Array(sorted.enumerated()), id: \.element.id) { idx, song in
+            ForEach(Array(songs.enumerated()), id: \.element.id) { idx, song in
                 SongRow(song: song, isCurrent: env.audio.currentSong?.id == song.id, isPlaying: env.audio.isPlaying) {
                     Task { await env.audio.playQueue(songs: songs, startIndex: songs.firstIndex(of: song) ?? idx, title: query) }
                 } onMenu: { env.songMenuRequest = song }
@@ -606,5 +564,41 @@ public struct OnlineSearchResultView: View {
                 result?.continuation = more.continuation
             }
         }
+    }
+}
+
+public struct MoodCategoryGrid: View {
+    public var categories: [MoodCategory]
+
+    public var body: some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+            ForEach(categories) { category in
+                NavigationLink(value: AppRoute.youTubeBrowse(id: category.browseId, title: category.title, params: category.params)) {
+                    HStack(spacing: 0) {
+                        Rectangle()
+                            .fill(stripeColor(category))
+                            .frame(width: 5)
+                        Text(category.title)
+                            .font(.system(size: 15, weight: .semibold))
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                            .padding(.horizontal, 12)
+                        Spacer(minLength: 0)
+                    }
+                    .frame(height: 52)
+                    .background(Color.secondary.opacity(0.12))
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 16)
+    }
+
+    private func stripeColor(_ category: MoodCategory) -> Color {
+        guard let argb = category.stripeARGB else { return .secondary }
+        return Color(red: Double((argb >> 16) & 0xFF) / 255,
+                     green: Double((argb >> 8) & 0xFF) / 255,
+                     blue: Double(argb & 0xFF) / 255)
     }
 }

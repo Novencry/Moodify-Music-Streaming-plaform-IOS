@@ -50,13 +50,10 @@ public enum AppRoute: Hashable {
     case spotifyPlaylist(String)
     case spotifyLiked
     case podcast(String)                     // browseId
-    case rssPodcasts, deezer, catalogs
     case browse(String, String)              // browseId, title
-    case youTubeBrowse(id: String, title: String)
-    case onlineSearch(String)
-    case localSongs, downloads, cachePlaylist
+    case youTubeBrowse(id: String, title: String, params: String? = nil)
+    case localSongs, downloads
     case autoPlaylist(String)                // liked | downloaded
-    case topPlaylist
     case musicRecognition, login, together
     case historyDetail(String)
 }
@@ -146,6 +143,7 @@ public struct RootView: View {
             .animation(env.settings.disableAnimations ? nil : .spring(response: 0.35, dampingFraction: 0.85), value: env.audio.currentSong?.id)
             .animation(env.settings.disableAnimations ? nil : .spring(response: 0.35, dampingFraction: 0.85), value: currentPath.isEmpty)
         }
+        .ignoresSafeArea(.keyboard, edges: .bottom)
         .background(backgroundForTab)
         .fullScreenCover(isPresented: $showPlayer) {
             PlayerView(onDismiss: { showPlayer = false })
@@ -277,28 +275,16 @@ public struct RootDestinationView: View {
             SpotifyLikedView()
         case .podcast(let id):
             PodcastDetailView(podcastID: id)
-        case .rssPodcasts:
-            RSSPodcastsView()
-        case .deezer:
-            DeezerView()
-        case .catalogs:
-            CatalogsView()
         case .browse(let id, let title):
             BrowseGridView(browseID: id, title: title)
-        case .youTubeBrowse(let id, let title):
-            YouTubeBrowseView(browseID: id, title: title)
-        case .onlineSearch(let query):
-            OnlineSearchResultView(query: query)
+        case .youTubeBrowse(let id, let title, let params):
+            YouTubeBrowseView(browseID: id, title: title, params: params)
         case .localSongs:
             LocalSongsView()
         case .downloads:
             DownloadsView()
-        case .cachePlaylist:
-            CachePlaylistView()
         case .autoPlaylist(let kind):
             AutoPlaylistView(kind: kind)
-        case .topPlaylist:
-            TopPlaylistView()
         case .musicRecognition:
             MusicRecognitionView()
         case .login:
@@ -338,9 +324,9 @@ public struct TopAppBarView: View {
                         Label(env.settings.isLoggedIn ? (env.settings.accountName.isEmpty ? "Account" : env.settings.accountName) : "Log in", systemImage: "person.crop.circle")
                     }
                 }
-                Button { nav(.newReleases) } label: { Label("New Releases", systemImage: "sparkles") }
+                Button { nav(.newReleases) } label: { Label("New Releases", systemImage: "music.note.list") }
                 Button { nav(.news) } label: {
-                    Label(newsBadge ? "News •" : "News", systemImage: "newspaper")
+                    Label(newsBadge ? "Updates •" : "Updates", systemImage: "arrow.down.circle")
                 }
                 Button { nav(.history) } label: { Label("History", systemImage: "clock.arrow.circlepath") }
                 Button { nav(.settings(nil)) } label: { Label("Settings", systemImage: "gearshape") }
@@ -359,13 +345,7 @@ public struct TopAppBarView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(
-            LinearGradient(colors: [Color(uiColor: .systemBackground).opacity(0.9), Color(uiColor: .systemBackground).opacity(0)],
-                           startPoint: .top, endPoint: .bottom)
-            .frame(height: 90)
-            .frame(maxHeight: .infinity, alignment: .top)
-            .ignoresSafeArea(edges: .top)
-        )
+        .background(.bar, ignoresSafeAreaEdges: .top)
     }
 
     private func nav(_ route: AppRoute) {
@@ -432,6 +412,7 @@ public struct FloatingTabBar: View {
         .overlay(
             RoundedRectangle(cornerRadius: 28, style: .continuous)
                 .fill(env.themeState.accent.opacity(0.10))
+                .allowsHitTesting(false)
         )
     }
 

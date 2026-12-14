@@ -1,422 +1,8 @@
-// Moodify iOS — Deezer / Catalogs / RSS / Recognition / Together / News
-// Mirrors Android deezer/, catalog/, rsspodcast/, musicrecognition/, together/, News screens.
-// GPL-3.0 — see LICENSE / NOTICE.md
+// Moodify iOS: Recognition, Together, Updates
+// GPL-3.0, see LICENSE / NOTICE.md
 
 import SwiftUI
 import AVFoundation
-
-// MARK: - Deezer
-
-public struct DeezerView: View {
-    @EnvironmentObject private var env: AppEnvironment
-    @State private var seg = 0 // 0 tracks 1 albums 2 artists
-    @State private var query = ""
-    @State private var tracks: [CatalogTrack] = []
-    @State private var albums: [AlbumRef] = []
-    @State private var artists: [ArtistRef] = []
-    @State private var isLoading = true
-    @State private var errorText: String?
-
-    public init() {}
-
-    public var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Search Deezer", text: $query)
-                    .submitLabel(.search)
-                    .onSubmit { Task { await search() } }
-                    .onChange(of: query) { _, v in
-                        if v.isEmpty { Task { await loadCharts() } }
-                    }
-            }
-            .padding(.horizontal, 12).padding(.vertical, 9)
-            .background(Color.secondary.opacity(0.12), in: Capsule())
-            .padding(.horizontal, 16).padding(.vertical, 8)
-
-            Picker("", selection: $seg) {
-                Text("Tracks").tag(0)
-                Text("Albums").tag(1)
-                Text("Artists").tag(2)
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal, 16)
-
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 6) {
-                    if isLoading { ProgressView().frame(maxWidth: .infinity).padding(.top, 50) }
-                    else if let errorText {
-                        EmptyStateView(icon: "wifi.exclamationmark", title: "Couldn't load Deezer", message: errorText,
-                                       retryTitle: "Retry") { Task { await loadCharts() } }
-                    } else if seg == 0 {
-                        ForEach(Array(tracks.enumerated()), id: \.element.id) { idx, track in
-                            catalogRow(track: track) { queue in
-                                Task { await env.audio.playQueue(songs: queue, startIndex: idx, title: "Deezer") }
-                            }
-                        }
-                    } else if seg == 1 {
-                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
-                            ForEach(albums, id: \.id) { album in
-                                VStack(alignment: .leading, spacing: 6) {
-                                    ArtworkImage(url: album.thumbnailURL, size: 160, cornerRadius: 14)
-                                    Text(album.title).font(.system(size: 14, weight: .medium)).lineLimit(1)
-                                    Text(album.artists.map(\.name).joined(separator: ", ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                                }
-                                .contentShape(Rectangle())
-                                .onTapGesture { Task { await loadAlbumTracks(album) } }
-                            }
-                        }
-                        .padding(.horizontal, 16)
-                    } else {
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 14) {
-                            ForEach(artists, id: \.id) { artist in
-                                VStack(spacing: 6) {
-                                    ArtworkImage(url: artist.thumbnailURL, size: 100, cornerRadius: 50, isCircle: true)
-                                    Text(artist.name).font(.caption).lineLimit(1)
-                                }
-                                .onTapGesture { Task { await loadArtistTop(artist) } }
-                            }
-                        }
-                        .padding(.horizontal, 16)
-                    }
-                }
-                .padding(.bottom, 120)
-            }
-        }
-        .navigationTitle("Deezer")
-        .task { await loadCharts() }
-        .refreshable { await loadCharts() }
-    }
-
-    private func catalogRow(track: CatalogTrack, play: @escaping ([MediaSong]) -> Void) -> some View {
-        HStack(spacing: 12) {
-            ArtworkImage(url: track.artworkURL, size: 54, cornerRadius: 10)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
-                    if track.explicit { Text("E").font(.system(size: 9, weight: .bold)).padding(.horizontal, 3).background(Color.secondary.opacity(0.6), in: RoundedRectangle(cornerRadius: 3)) }
-                    Text(track.title).font(.system(size: 15, weight: .medium)).lineLimit(1)
-                }
-                Text(track.artist).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1)
-            }
-            Spacer()
-            if let d = track.durationSec { Text(formatClock(Double(d))).font(.caption).foregroundStyle(.secondary) }
-        }
-        .padding(.horizontal, 16).padding(.vertical, 5)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            Task {
-                let song = await env.catalogs.resolveToSong(track)
-                play([song])
-            }
-        }
-    }
-
-    private func loadCharts() async {
-        isLoading = true
-        do {
-            tracks = try await env.catalogs.deezerCharts()
-            errorText = nil
-        } catch { errorText = error.localizedDescription }
-        isLoading = false
-    }
-    private func search() async {
-        guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        isLoading = true
-        let kind = seg == 1 ? "albums" : (seg == 2 ? "artists" : "tracks")
-        do {
-            let res = try await env.catalogs.deezerSearch(query: query, kind: kind)
-            tracks = res.tracks; albums = res.albums; artists = res.artists
-            errorText = nil
-        } catch { errorText = error.localizedDescription }
-        isLoading = false
-    }
-    private func loadArtistTop(_ artist: ArtistRef) async {
-        tracks = (try? await env.catalogs.deezerArtistTop(id: artist.id)) ?? []
-        seg = 0
-    }
-    private func loadAlbumTracks(_ album: AlbumRef) async {
-        tracks = (try? await env.catalogs.deezerAlbumTracks(id: album.id)) ?? []
-        seg = 0
-    }
-}
-
-// MARK: - Catalogs (iTunes / Jamendo / MusicBrainz / Radio)
-
-public struct CatalogsView: View {
-    @EnvironmentObject private var env: AppEnvironment
-    @State private var source: CatalogSource = .itunes
-    @State private var query = ""
-    @State private var results: [CatalogTrack] = []
-    @State private var isLoading = false
-    @State private var errorText: String?
-    @State private var generation = 0
-
-    public init() {}
-
-    public var body: some View {
-        VStack(spacing: 0) {
-            Picker("", selection: $source) {
-                ForEach(CatalogSource.allCases, id: \.self) { s in
-                    Text(s.label).tag(s)
-                }
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal, 12).padding(.vertical, 8)
-
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Search \(source.label)", text: $query)
-                    .submitLabel(.search)
-                    .onSubmit { Task { await search() } }
-            }
-            .padding(.horizontal, 12).padding(.vertical, 9)
-            .background(Color.secondary.opacity(0.12), in: Capsule())
-            .padding(.horizontal, 16)
-
-            if source == .jamendo && !env.catalogs.jamendoEnabled {
-                EmptyStateView(icon: "key", title: "Jamendo needs a client ID",
-                               message: "Get a free client ID from jamendo.com and add it in Settings → Moodify / Integrations.")
-            } else if isLoading {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if let errorText, results.isEmpty {
-                EmptyStateView(icon: "wifi.exclamationmark", title: "Search failed", message: errorText,
-                               retryTitle: "Retry") { Task { await search() } }
-            } else if results.isEmpty {
-                EmptyStateView(icon: "magnifyingglass", title: "Search \(source.label)",
-                               message: "Try an artist or song title.")
-            } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 2) {
-                        ForEach(Array(results.enumerated()), id: \.element.id) { idx, track in
-                            catalogResultRow(track, index: idx)
-                        }
-                    }
-                    .padding(.bottom, 120)
-                }
-            }
-        }
-        .navigationTitle("Catalogs")
-    }
-
-    private func catalogResultRow(_ track: CatalogTrack, index: Int) -> some View {
-        HStack(spacing: 12) {
-            ArtworkImage(url: track.artworkURL, size: 54, cornerRadius: 10)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
-                    if track.explicit { Text("E").font(.system(size: 9, weight: .bold)).padding(.horizontal, 3).background(Color.secondary.opacity(0.6), in: RoundedRectangle(cornerRadius: 3)) }
-                    Text(track.title).font(.system(size: 15, weight: .medium)).lineLimit(1)
-                }
-                Text([track.artist, track.album ?? ""].filter { !$0.isEmpty }.joined(separator: " • "))
-                    .font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1)
-            }
-            Spacer()
-            if let d = track.durationSec { Text(formatClock(Double(d))).font(.caption).foregroundStyle(.secondary) }
-        }
-        .padding(.horizontal, 16).padding(.vertical, 5)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            Task {
-                let song = await env.catalogs.resolveToSong(track)
-                await env.audio.playQueue(songs: [song], title: source.label)
-                _ = index
-            }
-        }
-    }
-
-    private func search() async {
-        guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        generation += 1
-        let gen = generation
-        isLoading = true
-        defer { if gen == generation { isLoading = false } }
-        do {
-            let out: [CatalogTrack]
-            switch source {
-            case .itunes: out = try await env.catalogs.iTunesSearch(query: query)
-            case .jamendo: out = try await env.catalogs.jamendoSearch(query: query)
-            case .musicBrainz: out = try await env.catalogs.musicBrainzSearch(query: query)
-            case .radioBrowser: out = try await env.catalogs.radioSearch(query: query)
-            case .deezer: out = []
-            }
-            guard gen == generation else { return } // generation-guarded (Android parity)
-            results = out
-            errorText = nil
-        } catch {
-            guard gen == generation else { return }
-            errorText = error.localizedDescription
-        }
-    }
-}
-
-// MARK: - RSS Podcasts
-
-public struct RSSPodcastsView: View {
-    @EnvironmentObject private var env: AppEnvironment
-    @State private var feedURLText = ""
-    @State private var isAdding = false
-    @State private var errorText: String?
-    @State private var selectedFeedURL: URL?
-
-    public init() {}
-
-    public var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Subscribe by feed URL").font(.headline)
-                    HStack(spacing: 8) {
-                        TextField("https://example.com/feed.xml", text: $feedURLText)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .padding(.horizontal, 12).padding(.vertical, 10)
-                            .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
-                        Button {
-                            Task { await addFeed() }
-                        } label: {
-                            if isAdding { ProgressView().controlSize(.small) } else { Text("Add") }
-                        }
-                        .buttonStyle(.borderedProminent).tint(env.themeState.accent)
-                        .disabled(feedURLText.trimmingCharacters(in: .whitespaces).isEmpty || isAdding)
-                    }
-                    if let errorText {
-                        Text(errorText).font(.caption).foregroundStyle(.red)
-                    }
-                }
-                .padding(.horizontal, 16)
-
-                if env.rss.subscriptions.isEmpty {
-                    EmptyStateView(icon: "rss", title: "No RSS podcasts yet",
-                                   message: "Paste any podcast RSS feed URL above.")
-                } else if let selected = env.rss.subscriptions.first(where: { $0.feedURL == selectedFeedURL }) {
-                    feedDetail(selected)
-                } else {
-                    SectionHeader("Subscriptions")
-                    ForEach(env.rss.subscriptions, id: \.feedURL) { feed in
-                        HStack(spacing: 12) {
-                            ArtworkImage(url: feed.artworkURL, size: 56, cornerRadius: 12)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(feed.title).font(.system(size: 16, weight: .medium)).lineLimit(1)
-                                Text("\(feed.episodes.count) episodes").font(.caption).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Menu {
-                                Button("Refresh") { Task { _ = try? await env.rss.subscribe(feedURL: feed.feedURL) } }
-                                Button("Unsubscribe", role: .destructive) { env.rss.unsubscribe(feedURL: feed.feedURL) }
-                            } label: { Image(systemName: "ellipsis") }
-                        }
-                        .padding(.horizontal, 16)
-                        .contentShape(Rectangle())
-                        .onTapGesture { selectedFeedURL = feed.feedURL }
-                    }
-                }
-            }
-            .padding(.bottom, 120)
-        }
-        .navigationTitle("RSS Podcasts")
-        .toolbar {
-            if selectedFeedURL != nil {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Subscriptions") { selectedFeedURL = nil }
-                }
-            }
-        }
-        .refreshable { await env.rss.refreshAll() }
-    }
-
-    @ViewBuilder
-    private func feedDetail(_ feed: RSSFeed) -> some View {
-        HStack(spacing: 12) {
-            ArtworkImage(url: feed.artworkURL, size: 64, cornerRadius: 12)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(feed.title).font(.system(size: 18, weight: .bold)).lineLimit(2)
-                Text(feed.feedURL.absoluteString).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            }
-        }
-        .padding(.horizontal, 16)
-        PlaybackActionRow(songs: feed.episodes.map { env.rss.song(for: $0) }, title: feed.title)
-        ForEach(feed.episodes, id: \.id) { ep in
-            episodeRow(ep, in: feed)
-        }
-    }
-
-    @ViewBuilder
-    private func episodeRow(_ ep: PodcastEpisode, in feed: RSSFeed) -> some View {
-        let song = env.rss.song(for: ep)
-        let resume = env.rss.position(for: ep)
-        let downloaded = env.rss.localFileURL(for: ep) != nil
-        let downloading = env.rss.downloadingEpisodes[ep.id]
-        HStack(spacing: 12) {
-            ArtworkImage(url: ep.artworkURL ?? feed.artworkURL, size: 56, cornerRadius: 10)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(ep.title).font(.system(size: 15, weight: .medium)).lineLimit(2)
-                HStack(spacing: 6) {
-                    if let d = ep.publishedDate {
-                        Text(d.formatted(date: .abbreviated, time: .omitted))
-                    }
-                    if let dur = ep.durationSec { Text("· \(formatClock(Double(dur)))") }
-                    if resume > 5 { Text("· \(formatClock(resume))") }
-                }
-                .font(.caption).foregroundStyle(.secondary)
-                if let dur = ep.durationSec, dur > 0, resume > 5 {
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(Color.secondary.opacity(0.25))
-                            Capsule().fill(env.themeState.accent)
-                                .frame(width: geo.size.width * CGFloat(min(1, resume / Double(dur))))
-                        }
-                    }
-                    .frame(height: 3)
-                }
-                if let downloading {
-                    ProgressView(value: downloading).tint(env.themeState.accent)
-                }
-            }
-            Spacer()
-            Button {
-                if downloaded {
-                    Task { await env.audio.playQueue(songs: [song], title: feed.title) }
-                } else {
-                    Task { await env.audio.playQueue(songs: [song], title: feed.title) }
-                }
-            } label: {
-                Image(systemName: env.audio.currentSong?.id == song.id && env.audio.isPlaying ? "pause.fill" : "play.fill")
-                    .frame(width: 40, height: 40)
-                    .background(env.themeState.accent.opacity(0.18), in: Circle())
-                    .foregroundStyle(env.themeState.accent)
-            }
-            .buttonStyle(.plain)
-            Button {
-                Task { _ = await env.rss.downloadEpisode(ep) }
-            } label: {
-                Image(systemName: downloaded ? "checkmark.circle.fill" : "arrow.down.circle")
-                    .font(.system(size: 20))
-                    .foregroundStyle(downloaded ? env.themeState.accent : .secondary)
-                    .frame(width: 36, height: 36)
-            }
-            .buttonStyle(.plain)
-            .disabled(downloaded)
-        }
-        .padding(.horizontal, 16).padding(.vertical, 6)
-    }
-
-    private func addFeed() async {
-        let raw = feedURLText.trimmingCharacters(in: .whitespaces)
-        guard let url = URL(string: raw) else {
-            errorText = "Enter a valid feed URL (starting with https://)."
-            return
-        }
-        isAdding = true
-        defer { isAdding = false }
-        do {
-            let feed = try await env.rss.subscribe(feedURL: url)
-            selectedFeedURL = feed.feedURL
-            feedURLText = ""
-            errorText = nil
-        } catch {
-            errorText = error.localizedDescription
-        }
-    }
-}
 
 // MARK: - Music recognition
 
@@ -582,7 +168,7 @@ public struct MusicRecognitionView: View {
             .padding(.horizontal, 16)
 
             if filteredHistory.isEmpty {
-                EmptyStateView(icon: "clock", title: "Nothing recognized yet",
+                EmptyStateView(title: "Nothing recognized yet",
                                message: "Recognized songs will show up here.")
             } else {
                 ForEach(filteredHistory, id: \.id) { item in
@@ -843,10 +429,16 @@ public struct NewsItemModel: Codable, Identifiable, Sendable {
     public var dateISO: String
     public var imageURL: String?
     public var isRead: Bool = false
+
+    public static func displayDate(_ iso: String) -> String {
+        guard let date = ISO8601DateFormatter().date(from: iso) else { return iso }
+        return date.formatted(date: .abbreviated, time: .omitted)
+    }
 }
 
 public struct NewsListView: View {
     @EnvironmentObject private var env: AppEnvironment
+    @Environment(\.openURL) private var openURL
     @State private var items: [NewsItemModel] = []
     @State private var isLoading = true
     @State private var query = ""
@@ -858,18 +450,22 @@ public struct NewsListView: View {
     public var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField("Search news", text: $query)
+                if items.count > 3 {
+                    HStack(spacing: 8) {
+                        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                        TextField("Search updates", text: $query)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 9)
+                    .background(Color.secondary.opacity(0.12), in: Capsule())
+                    .padding(.horizontal, 16)
                 }
-                .padding(.horizontal, 12).padding(.vertical, 9)
-                .background(Color.secondary.opacity(0.12), in: Capsule())
-                .padding(.horizontal, 16)
 
                 if isLoading {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 50)
                 } else if filtered.isEmpty {
-                    EmptyStateView(icon: "newspaper", title: "No news", message: "Moodify release notes and announcements will appear here.")
+                    EmptyStateView(title: "No iOS updates yet",
+                                   message: "Release notes for new versions of Moodify for iOS will show up here.",
+                                   retryTitle: "View on GitHub") { openURL(GitHubReleases.repoURL) }
                 } else {
                     ForEach(filtered, id: \.id) { item in
                         NavigationLink(value: AppRoute.viewNews(item.id)) {
@@ -883,7 +479,7 @@ public struct NewsListView: View {
                                     Spacer()
                                     if !item.isRead { Circle().fill(env.themeState.accent).frame(width: 9, height: 9) }
                                 }
-                                Text(item.dateISO).font(.caption).foregroundStyle(.secondary)
+                                Text(NewsItemModel.displayDate(item.dateISO)).font(.caption).foregroundStyle(.secondary)
                             }
                             .padding(16)
                             .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
@@ -895,14 +491,13 @@ public struct NewsListView: View {
             }
             .padding(.bottom, 120)
         }
-        .navigationTitle("News")
+        .navigationTitle("Updates")
         .task { await load() }
     }
 
     private func load() async {
         isLoading = true
-        // News source: GitHub releases of the Android repo (same feed as WhatsNew).
-        if let releases = try? await GitHubReleases.fetch(owner: "Novencry", repo: "Moodify-Music-Streaming-plaform-Android", limit: 15) {
+        if let releases = try? await GitHubReleases.fetch(limit: 15) {
             items = releases.map {
                 NewsItemModel(id: $0.tagName, title: $0.name ?? $0.tagName, bodyText: $0.body ?? "",
                               dateISO: $0.publishedAt ?? "", imageURL: nil,
@@ -923,7 +518,7 @@ public struct NewsArticleView: View {
             if let item {
                 VStack(alignment: .leading, spacing: 14) {
                     Text(item.title).font(.system(size: 26, weight: .bold))
-                    Text(item.dateISO).font(.caption).foregroundStyle(.secondary)
+                    Text(NewsItemModel.displayDate(item.dateISO)).font(.caption).foregroundStyle(.secondary)
                     Text(item.bodyText).font(.system(size: 16)).lineSpacing(5)
                 }
                 .padding(20)
@@ -931,10 +526,10 @@ public struct NewsArticleView: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .navigationTitle("News")
+        .navigationTitle("Updates")
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            if let releases = try? await GitHubReleases.fetch(owner: "Novencry", repo: "Moodify-Music-Streaming-plaform-Android", limit: 30) {
+            if let releases = try? await GitHubReleases.fetch(limit: 30) {
                 if let r = releases.first(where: { $0.tagName == newsID }) {
                     item = NewsItemModel(id: r.tagName, title: r.name ?? r.tagName, bodyText: r.body ?? "",
                                          dateISO: r.publishedAt ?? "", imageURL: nil, isRead: true)
@@ -968,21 +563,24 @@ public struct GitHubRelease: Decodable, Sendable {
 }
 
 public enum GitHubReleases {
-    public static func fetch(owner: String, repo: String, limit: Int = 20) async throws -> [GitHubRelease] {
-        guard let url = URL(string: "https://api.github.com/repos/\(owner)/\(repo)/releases?per_page=\(limit)") else { return [] }
+    public static let repoURL = URL(string: "https://github.com/Novencry/Moodify-Music-Streaming-plaform-IOS")!
+    private static let cacheKey = "Novencry/Moodify-Music-Streaming-plaform-IOS"
+
+    public static func fetch(limit: Int = 20) async throws -> [GitHubRelease] {
+        guard let url = URL(string: "https://api.github.com/repos/Novencry/Moodify-Music-Streaming-plaform-IOS/releases?per_page=\(limit)") else { return [] }
         var req = URLRequest(url: url)
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        if let etag = UserDefaults.standard.string(forKey: "githubReleasesETag.\(owner)/\(repo)") {
+        if let etag = UserDefaults.standard.string(forKey: "githubReleasesETag.\(cacheKey)") {
             req.setValue(etag, forHTTPHeaderField: "If-None-Match")
         }
         let (data, resp) = try await URLSession.shared.data(for: req)
         if let http = resp as? HTTPURLResponse {
-            if http.statusCode == 304, let cached = UserDefaults.standard.data(forKey: "githubReleasesCache.\(owner)/\(repo)") {
+            if http.statusCode == 304, let cached = UserDefaults.standard.data(forKey: "githubReleasesCache.\(cacheKey)") {
                 return (try? JSONDecoder().decode([GitHubRelease].self, from: cached)) ?? []
             }
             if http.value(forHTTPHeaderField: "ETag") != nil {
-                UserDefaults.standard.set(http.value(forHTTPHeaderField: "ETag"), forKey: "githubReleasesETag.\(owner)/\(repo)")
-                UserDefaults.standard.set(data, forKey: "githubReleasesCache.\(owner)/\(repo)")
+                UserDefaults.standard.set(http.value(forHTTPHeaderField: "ETag"), forKey: "githubReleasesETag.\(cacheKey)")
+                UserDefaults.standard.set(data, forKey: "githubReleasesCache.\(cacheKey)")
             }
         }
         return (try? JSONDecoder().decode([GitHubRelease].self, from: data)) ?? []

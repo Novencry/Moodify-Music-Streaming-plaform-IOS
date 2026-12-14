@@ -24,7 +24,7 @@ public struct QueueView: View {
         NavigationStack {
             Group {
                 if env.audio.queue.isEmpty {
-                    EmptyStateView(icon: "list.bullet", title: "Queue is empty",
+                    EmptyStateView(title: "Queue is empty",
                                    message: "Play something and it will appear here.")
                 } else {
                     VStack(spacing: 0) {

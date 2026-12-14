@@ -39,7 +39,6 @@ public struct HomeView: View {
                 .padding(.bottom, 130)
             }
             .refreshable { await load(reset: true) }
-            .onAppear { if isLoading { Task { await load() } } }
 
             if djToast != nil {
                 Text(djToast ?? "")
@@ -63,57 +62,34 @@ public struct HomeView: View {
         .task { await load() }
     }
 
-    // MARK: Moodify actions (two rows, like Android)
+    // MARK: Actions (matches the desktop Home: DJ plus a prompt playlist)
 
-    @ViewBuilder
     private var moodifyActions: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                actionButton(icon: env.dj.isLoading ? nil : "mic.fill", title: "DJ Session", isLoading: env.dj.isLoading) {
-                    Task { await pressDJ() }
-                }
-                NavigationLink(value: AppRoute.deezer) { actionLabel(icon: "chart.bar.fill", title: "Deezer") }
-                    .buttonStyle(.plain)
-                NavigationLink(value: AppRoute.catalogs) { actionLabel(icon: "square.grid.2x2.fill", title: "Catalogs") }
-                    .buttonStyle(.plain)
+        HStack(spacing: 8) {
+            pill(title: "DJ", icon: "mic", isLoading: env.dj.isLoading) {
+                Task { await pressDJ() }
             }
-            HStack(spacing: 10) {
-                NavigationLink(value: AppRoute.rssPodcasts) { actionLabel(icon: "podcast.fill", title: "RSS Podcasts") }
-                    .buttonStyle(.plain)
-                Button { showPrompt = true } label: { actionLabel(icon: "wand.and.stars", title: "Prompt") }
-                    .buttonStyle(.plain)
-                Spacer(minLength: 0)
-            }
+            pill(title: "Make a playlist", icon: nil, isLoading: false) { showPrompt = true }
+            Spacer(minLength: 0)
         }
         .padding(.horizontal, 16)
         .padding(.top, 6)
         .padding(.bottom, 4)
     }
 
-    private func actionButton(icon: String?, title: String, isLoading: Bool, action: @escaping () -> Void) -> some View {
+    private func pill(title: String, icon: String?, isLoading: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 7) {
-                if isLoading { ProgressView().controlSize(.small) }
-                else if let icon { Image(systemName: icon) }
+            HStack(spacing: 6) {
+                if isLoading { ProgressView().controlSize(.mini) }
+                else if let icon { Image(systemName: icon).font(.system(size: 13, weight: .semibold)) }
                 Text(title).font(.system(size: 14, weight: .semibold))
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
-            .background(env.themeState.accent.opacity(0.16), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .background(Color.secondary.opacity(0.15), in: Capsule())
             .foregroundStyle(.primary)
         }
         .buttonStyle(.plain)
         .disabled(isLoading)
-    }
-    private func actionLabel(icon: String, title: String) -> some View {
-        HStack(spacing: 7) {
-            Image(systemName: icon)
-            Text(title).font(.system(size: 14, weight: .semibold))
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
-        .background(env.themeState.accent.opacity(0.16), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .foregroundStyle(.primary)
     }
 
     // MARK: Chips
@@ -154,9 +130,10 @@ public struct HomeView: View {
                 ForEach(0..<5, id: \.self) { _ in ShimmerRow() }
             }
             .padding(.top, 8)
-        } else if sections.isEmpty && localEmpty && loadError != nil {
-            EmptyStateView(icon: "wifi.exclamationmark", title: "Couldn't load Home",
-                           message: loadError, retryTitle: "Retry") { Task { await load(reset: true) } }
+        } else if sections.isEmpty && localEmpty {
+            EmptyStateView(title: loadError == nil ? "Nothing here yet" : "Couldn't load Home",
+                           message: loadError ?? "Search for a song to start listening. Your recent plays will show up here.",
+                           retryTitle: "Retry") { Task { await load(reset: true) } }
         } else {
             localShelves
             remoteSections
@@ -503,38 +480,61 @@ public struct PromptPlaylistSheet: View {
 
     public init(onPlay: @escaping ([MediaSong], String) -> Void) { self.onPlay = onPlay }
 
+    private let ideas = ["Rainy night jazz", "90s throwback workout", "Sunset road trip", "Deep focus"]
+
+    private var trimmedPrompt: String { promptText.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     public var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("e.g. something for a rainy drive", text: $promptText, axis: .vertical)
-                        .lineLimit(3...6)
-                } header: { Text("Describe a vibe") } footer: {
-                    Text(env.ai.isConfigured ? "Your AI provider will pick the songs." : "No AI provider configured — Moodify will search YouTube Music for your prompt.")
-                        .font(.footnote)
-                }
-                if isBuilding {
-                    Section { HStack { ProgressView(); Text("Building your playlist…") } }
-                }
-                if let errorText {
-                    Section { Text(errorText).foregroundStyle(.red).font(.footnote) }
-                }
-                Section {
-                    ForEach(["rainy night jazz", "90s throwback workout", "sunset road trip", "focus deep work"], id: \.self) { ex in
-                        Button(ex) { promptText = ex }
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text("Make a playlist").font(.system(size: 22, weight: .bold))
+                Spacer()
+                Button("Cancel") { dismiss() }
+                    .foregroundStyle(.secondary)
+            }
+            Text("Describe what you want to hear and Moodify will put a playlist together.")
+                .font(.system(size: 15)).foregroundStyle(.secondary)
+
+            TextField("Something for a rainy drive", text: $promptText, axis: .vertical)
+                .lineLimit(2...4)
+                .padding(14)
+                .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(ideas, id: \.self) { idea in
+                        Button(idea) { promptText = idea }
+                            .font(.system(size: 14))
+                            .padding(.horizontal, 12).padding(.vertical, 7)
+                            .overlay(Capsule().stroke(Color.secondary.opacity(0.35)))
+                            .buttonStyle(.plain)
                     }
-                } header: { Text("Try") }
-            }
-            .navigationTitle("Prompt playlist")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Build") { Task { await build() } }
-                        .disabled(promptText.trimmingCharacters(in: .whitespaces).isEmpty || isBuilding)
                 }
             }
+
+            if let errorText {
+                Text(errorText).font(.footnote).foregroundStyle(.red)
+            }
+
+            Spacer(minLength: 0)
+
+            Button { Task { await build() } } label: {
+                HStack(spacing: 8) {
+                    if isBuilding { ProgressView().tint(.white) }
+                    Text(isBuilding ? "Creating..." : "Create playlist").font(.system(size: 16, weight: .semibold))
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(env.themeState.accent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .foregroundStyle(.white)
+            }
+            .buttonStyle(.plain)
+            .disabled(trimmedPrompt.isEmpty || isBuilding)
+            .opacity(trimmedPrompt.isEmpty ? 0.5 : 1)
         }
+        .padding(20)
         .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
     }
 
     private func build() async {
@@ -543,10 +543,10 @@ public struct PromptPlaylistSheet: View {
         do {
             let songs = try await env.prompt.build(prompt: promptText)
             guard !songs.isEmpty else {
-                errorText = "Couldn't build a playlist from that prompt. Try different words."
+                errorText = "Couldn't find songs for that. Try different words."
                 return
             }
-            let title = promptText.trimmingCharacters(in: .whitespaces)
+            let title = trimmedPrompt
             dismiss()
             onPlay(songs, title)
         } catch {

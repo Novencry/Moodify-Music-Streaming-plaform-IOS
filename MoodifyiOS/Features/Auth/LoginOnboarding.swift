@@ -65,7 +65,7 @@ public struct LoginView: View {
         let wanted = ["SAPISID", "__Secure-3PAPISID", "__Secure-1PAPISID", "SID", "HSID", "SSID", "APISID"]
         let picked = cookies.filter { wanted.contains($0.name) || $0.domain.contains("youtube.com") || $0.domain.contains("google.com") }
         guard picked.contains(where: { $0.name == "SAPISID" || $0.name == "__Secure-3PAPISID" }) else {
-            statusText = "No session cookies found yet — finish signing in in the web view, then tap Done."
+            statusText = "Not signed in yet. Finish signing in above, then tap Done."
             return
         }
         let cookieHeader = picked.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")
@@ -106,6 +106,11 @@ public struct OnboardingView: View {
     @State private var showLogin = false
 
     private let pageCount = 4
+    private let pageTopPadding: CGFloat = 72
+
+    private var pageAnimation: Animation? {
+        env.settings.disableAnimations ? nil : .snappy(duration: 0.32)
+    }
 
     public init() {}
 
@@ -118,7 +123,6 @@ public struct OnboardingView: View {
                 communityPage.tag(3)
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
-            .animation(env.settings.disableAnimations ? nil : .easeInOut, value: page)
 
             HStack(spacing: 6) {
                 ForEach(0..<pageCount, id: \.self) { i in
@@ -127,16 +131,17 @@ public struct OnboardingView: View {
                         .frame(width: i == page ? 22 : 8, height: 8)
                 }
             }
+            .animation(pageAnimation, value: page)
             .padding(.bottom, 6)
 
             HStack {
                 if page > 0 {
-                    Button("Back") { withAnimation { page -= 1 } }
+                    Button("Back") { withAnimation(pageAnimation) { page -= 1 } }
                         .buttonStyle(.bordered)
                 }
                 Spacer()
                 if page < pageCount - 1 {
-                    Button("Next") { withAnimation { page += 1 } }
+                    Button("Next") { withAnimation(pageAnimation) { page += 1 } }
                         .buttonStyle(.borderedProminent).tint(env.themeState.accent)
                 } else {
                     Button("Start listening") {
@@ -158,35 +163,35 @@ public struct OnboardingView: View {
     @ViewBuilder
     private var welcomePage: some View {
         VStack(spacing: 18) {
-            Spacer()
             ZStack {
                 Circle().fill(env.themeState.accent.opacity(0.18)).frame(width: 150, height: 150)
                 Image(systemName: "waveform").font(.system(size: 64, weight: .bold)).foregroundStyle(env.themeState.accent)
             }
             Text("Welcome to Moodify").font(.system(size: 30, weight: .bold))
-            Text("Your local-first music player — YouTube Music, downloads, lyrics, mixes and more. Everything stays on your device.")
+            Text("A local-first music player for YouTube Music, with downloads, lyrics and mixes. Everything stays on your device.")
                 .font(.system(size: 16)).foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
             Spacer()
         }
+        .padding(.top, pageTopPadding)
     }
 
     @ViewBuilder
     private var permissionsPage: some View {
         VStack(spacing: 14) {
-            Text("Permissions").font(.system(size: 26, weight: .bold)).padding(.top, 40)
+            Text("Permissions").font(.system(size: 26, weight: .bold)).padding(.top, pageTopPadding)
             Text("Moodify works without them, but playback and recognition are better with:")
                 .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 24)
             VStack(spacing: 10) {
                 permissionRow(icon: "bell.fill", title: "Notifications", detail: notifStatusText, granted: notifGranted) {
                     Task { await requestNotifications() }
                 }
-                permissionRow(icon: "mic.fill", title: "Microphone", detail: micGranted ? "Granted — used only for music recognition" : "For music recognition (Shazam)", granted: micGranted) {
+                permissionRow(icon: "mic.fill", title: "Microphone", detail: micGranted ? "Granted, used only for music recognition" : "For music recognition (Shazam)", granted: micGranted) {
                     Task { await requestMic() }
                 }
-                permissionRow(icon: "network", title: "Network", detail: "Install-granted (streams, lyrics, catalogs)", granted: true, action: nil)
-                permissionRow(icon: "speaker.wave.3.fill", title: "Audio playback", detail: "Install-granted (background audio)", granted: true, action: nil)
+                permissionRow(icon: "network", title: "Network", detail: "Always on (streaming and lyrics)", granted: true, action: nil)
+                permissionRow(icon: "speaker.wave.3.fill", title: "Audio playback", detail: "Always on (plays in the background)", granted: true, action: nil)
             }
             .padding(.horizontal, 20)
             Spacer()
@@ -194,7 +199,7 @@ public struct OnboardingView: View {
     }
 
     private var notifStatusText: String {
-        notifGranted ? "Granted — Together invites & download alerts" : "For Together invites & download alerts"
+        notifGranted ? "Granted, for Together invites & download alerts" : "For Together invites & download alerts"
     }
     private var statusTextNotifs: String { notifStatusText }
 
@@ -223,12 +228,12 @@ public struct OnboardingView: View {
     @ViewBuilder
     private var loginPage: some View {
         VStack(spacing: 16) {
-            Text("Optional: sign in").font(.system(size: 26, weight: .bold)).padding(.top, 40)
+            Text("Optional: sign in").font(.system(size: 26, weight: .bold)).padding(.top, pageTopPadding)
             Text("Signing in syncs your YouTube Music library, liked songs and playlists.")
                 .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 24)
             VStack(alignment: .leading, spacing: 12) {
                 benefitRow(icon: "heart.fill", text: "Liked songs & playlists from YouTube Music")
-                benefitRow(icon: "arrow.tray.full", text: "Library, albums & subscriptions sync")
+                benefitRow(icon: "tray.full.fill", text: "Library, albums & subscriptions sync")
                 benefitRow(icon: "clock.fill", text: "History & listening stats everywhere")
             }
             .padding(.horizontal, 24)
@@ -239,7 +244,7 @@ public struct OnboardingView: View {
                 Button("Sign in with Google") { showLogin = true }
                     .buttonStyle(.borderedProminent).tint(env.themeState.accent)
             }
-            Button("Skip for now") { withAnimation { page = 3 } }
+            Button("Skip for now") { withAnimation(pageAnimation) { page = 3 } }
                 .font(.subheadline)
             Spacer()
         }
@@ -256,12 +261,13 @@ public struct OnboardingView: View {
     @ViewBuilder
     private var communityPage: some View {
         VStack(spacing: 16) {
-            Text("Join the community").font(.system(size: 26, weight: .bold)).padding(.top, 40)
+            Text("Join the community").font(.system(size: 26, weight: .bold)).padding(.top, pageTopPadding)
             Text("Moodify is open source (GPL-3.0). Report bugs, request features, or just say hello.")
                 .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 24)
             VStack(spacing: 10) {
-                communityLink(title: "GitHub — Android", url: "https://github.com/Novencry/Moodify-Music-Streaming-plaform-Android")
-                communityLink(title: "GitHub — Desktop", url: "https://github.com/Novencry/Moodify-Music-Streaming-plaform")
+                communityLink(title: "Moodify for iOS on GitHub", url: "https://github.com/Novencry/Moodify-Music-Streaming-plaform-IOS")
+                communityLink(title: "Moodify for desktop on GitHub", url: "https://github.com/Novencry/Moodify-Music-Streaming-plaform")
+                communityLink(title: "Moodify for Android on GitHub", url: "https://github.com/Novencry/Moodify-Music-Streaming-plaform-Android")
                 communityLink(title: "Support artists", url: "https://music.youtube.com")
             }
             .padding(.horizontal, 20)

@@ -131,6 +131,14 @@ public struct ResolvedStream: Sendable {
     }
 }
 
+public struct MoodCategory: Identifiable, Hashable, Sendable {
+    public var title: String
+    public var browseId: String
+    public var params: String
+    public var stripeARGB: UInt32?
+    public var id: String { browseId + params }
+}
+
 public struct SearchPageResult: Sendable {
     public var songs: [MediaSong] = []
     public var albums: [AlbumRef] = []
@@ -139,6 +147,10 @@ public struct SearchPageResult: Sendable {
     public var podcasts: [PodcastMeta] = []
     public var topResultSong: MediaSong?
     public var continuation: String?
+
+    public var isEmpty: Bool {
+        songs.isEmpty && albums.isEmpty && artists.isEmpty && playlists.isEmpty && podcasts.isEmpty
+    }
 }
 
 public struct QueuePageResult: Sendable {
@@ -383,9 +395,9 @@ public final class InnerTubeClient {
         YTRendererParser.parseSections(page)
     }
 
-    public func moodAndGenres() async throws -> [BrowseSection] {
+    public func moodCategories() async throws -> [MoodCategory] {
         let obj = try await browse(browseId: "FEmusic_moods_and_genres")
-        return YTRendererParser.parseSections(obj)
+        return YTRendererParser.parseMoodCategories(obj)
     }
 
     public func charts() async throws -> [BrowseSection] {
@@ -885,9 +897,18 @@ public enum YTRendererParser {
         if let dict = obj as? [String: Any] {
             if let th = dict["thumbnail"] as? [String: Any] { consider(th) }
             if let ms = dict["musicThumbnailRenderer"] as? [String: Any], let th = ms["thumbnail"] as? [String: Any] { consider(th) }
+            for wrapperKey in ["thumbnail", "thumbnailRenderer"] {
+                if let wrapper = dict[wrapperKey] as? [String: Any],
+                   let ms = wrapper["musicThumbnailRenderer"] as? [String: Any],
+                   let th = ms["thumbnail"] as? [String: Any] { consider(th) }
+            }
         }
-        guard let bestURLString = best?.url, let bestURL = URL(string: bestURLString) else { return nil }
-        return bestURL
+        guard var bestURLString = best?.url else { return nil }
+        if bestURLString.contains("googleusercontent.com"),
+           let range = bestURLString.range(of: #"=w\d+-h\d+"#, options: .regularExpression) {
+            bestURLString.replaceSubrange(range, with: "=w544-h544")
+        }
+        return URL(string: bestURLString)
     }
 
     public static func findVideoId(in dict: [String: Any]) -> String? {
@@ -927,9 +948,13 @@ public enum YTRendererParser {
 
     public static func artistRuns(_ runs: [[String: Any]]) -> [ArtistRef] {
         var out: [ArtistRef] = []
+        let separators: Set<String> = ["•", "·", ",", "&"]
+        let linkedOnly = runs.contains { isArtistRun($0) }
         for run in runs {
-            guard let name = run["text"] as? String, !name.trimmingCharacters(in: .whitespaces).isEmpty,
-                  name != "•", name != "·", name != ", ", name != " & " else { continue }
+            guard let name = run["text"] as? String else { continue }
+            let trimmed = name.trimmingCharacters(in: .whitespaces)
+            guard !trimmed.isEmpty, !separators.contains(trimmed), !isMetadataToken(trimmed) else { continue }
+            if linkedOnly, !isArtistRun(run) { continue }
             var id = name
             if let ep = run["navigationEndpoint"] as? [String: Any],
                let browse = ep["browseEndpoint"] as? [String: Any],
@@ -939,6 +964,21 @@ public enum YTRendererParser {
             }
         }
         return out
+    }
+
+    private static let typeLabels: Set<String> = ["Song", "Video", "Album", "Single", "EP", "Playlist", "Episode", "Podcast", "Artist", "Profile"]
+
+    static func isMetadataToken(_ text: String) -> Bool {
+        if typeLabels.contains(text) { return true }
+        if text.range(of: #"^\d{1,2}(:\d{2}){1,2}$"#, options: .regularExpression) != nil { return true }
+        if text.range(of: #"^[\d.,]+[KMB]? (plays|views|subscribers|monthly audience)$"#, options: .regularExpression) != nil { return true }
+        return false
+    }
+
+    private static func isArtistRun(_ run: [String: Any]) -> Bool {
+        let ep = run["navigationEndpoint"] as? [String: Any]
+        let browse = ep?["browseEndpoint"] as? [String: Any]
+        return (browse?["browseId"] as? String)?.hasPrefix("UC") == true
     }
 
     public static func songFromResponsiveItem(_ item: [String: Any]) -> MediaSong? {
@@ -969,10 +1009,11 @@ public enum YTRendererParser {
                 if artists.isEmpty {
                     // "Song • Artist • Album" joined runs
                     let parts = text.components(separatedBy: "•").map { $0.trimmingCharacters(in: .whitespaces) }
-                    if parts.count >= 2 { artists = [ArtistRef(id: parts[1], name: parts[1])] }
-                    if parts.count >= 3 { albumTitle = parts[2] }
+                        .filter { !$0.isEmpty && !isMetadataToken($0) }
+                    if let first = parts.first { artists = [ArtistRef(id: first, name: first)] }
+                    if parts.count >= 2 { albumTitle = parts[1] }
                 }
-            } else if i == 2 {
+            } else if i == 2, !text.isEmpty, !isMetadataToken(text) {
                 albumTitle = text
                 if let first = runArr.first, let ep = first["navigationEndpoint"] as? [String: Any],
                    let browse = ep["browseEndpoint"] as? [String: Any] { albumId = browse["browseId"] as? String }
@@ -1054,6 +1095,9 @@ public enum YTRendererParser {
                     return (nil, nil, ArtistRef(id: browseId, name: songFromResponsiveItem(item)?.title ?? "Artist", thumbnailURL: bestThumbnail(item)), nil)
                 }
             }
+            if findVideoId(in: item) == nil, let browseId = findBrowseId(in: item) {
+                return responsiveBrowseItem(item, browseId: browseId)
+            }
             return (songFromResponsiveItem(item), nil, nil, nil)
         }
         if let item = node["musicTwoRowItemRenderer"] as? [String: Any] {
@@ -1077,6 +1121,45 @@ public enum YTRendererParser {
         return (nil, nil, nil, nil)
     }
 
+    private static func responsiveBrowseItem(_ item: [String: Any], browseId: String)
+        -> (song: MediaSong?, album: AlbumRef?, artist: ArtistRef?, playlist: MediaPlaylist?) {
+        let flex = item["flexColumns"] as? [[String: Any]] ?? []
+        func column(_ i: Int) -> [String: Any]? {
+            guard flex.indices.contains(i) else { return nil }
+            return (flex[i]["musicResponsiveListItemFlexColumnRenderer"] as? [String: Any])?["text"] as? [String: Any]
+        }
+        let title = runsText(column(0)) ?? ""
+        let subtitleRuns = column(1)?["runs"] as? [[String: Any]] ?? []
+        let thumb = bestThumbnail(item)
+        if browseId.hasPrefix("MPRE") {
+            return (nil, AlbumRef(id: browseId, title: title, artists: artistRuns(subtitleRuns), thumbnailURL: thumb), nil, nil)
+        }
+        if browseId.hasPrefix("UC") {
+            return (nil, nil, ArtistRef(id: browseId, name: title, thumbnailURL: thumb), nil)
+        }
+        if browseId.hasPrefix("VL") || browseId.hasPrefix("PL") {
+            let author = artistRuns(subtitleRuns).map(\.name).joined(separator: ", ")
+            return (nil, nil, nil, MediaPlaylist(id: browseId, title: title, author: author.isEmpty ? nil : author,
+                                                 thumbnailURL: thumb, source: .youtube))
+        }
+        return (nil, nil, nil, nil)
+    }
+
+    public static func parseMoodCategories(_ obj: [String: Any]) -> [MoodCategory] {
+        var out: [MoodCategory] = []
+        YTJSONWalk.visit(obj) { key, node in
+            guard key == "musicNavigationButtonRenderer",
+                  let title = runsText(node["buttonText"] as? [String: Any]),
+                  let command = node["clickCommand"] as? [String: Any],
+                  let endpoint = command["browseEndpoint"] as? [String: Any],
+                  let browseId = endpoint["browseId"] as? String,
+                  let params = endpoint["params"] as? String else { return }
+            let stripe = ((node["solid"] as? [String: Any])?["leftStripeColor"] as? NSNumber)?.uint32Value
+            out.append(MoodCategory(title: title, browseId: browseId, params: params, stripeARGB: stripe))
+        }
+        return out
+    }
+
     public static func parseSections(_ obj: [String: Any]) -> [BrowseSection] {
         var sections: [BrowseSection] = []
         var currentIndexByTitle: [String: Int] = [:]
@@ -1094,7 +1177,7 @@ public enum YTRendererParser {
                     ?? (node["title"] as? [String: Any]).flatMap { runsText($0) }
                 _ = ensureSection(title)
             }
-            let parsed = musicItem(node)
+            let parsed = musicItem([key: node])
             if parsed.song == nil, parsed.album == nil, parsed.artist == nil, parsed.playlist == nil { return }
             let idx = sections.isEmpty ? ensureSection(nil) : sections.count - 1
             _ = idx

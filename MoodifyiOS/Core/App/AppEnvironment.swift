@@ -70,6 +70,11 @@ public final class AppEnvironment: ObservableObject {
         self.scrobbleTimer = ScrobbleTimer(service: scrobbling)
         self.themeState = MoodifyThemeState()
 
+        for publisher in [settings.objectWillChange, library.objectWillChange, themeState.objectWillChange] {
+            publisher
+                .sink { [weak self] _ in self?.objectWillChange.send() }
+                .store(in: &cancellables)
+        }
         wireCallbacks()
         observeAudioForSideEffects()
         audio.restorePersistedQueueIfNeeded()
