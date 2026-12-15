@@ -150,7 +150,9 @@ public final class AppSettings: ObservableObject {
     }
     public static func bundleValueStatic(_ key: String) -> String? {
         guard let v = Bundle.main.object(forInfoDictionaryKey: key) as? String else { return nil }
-        let t = v.trimmingCharacters(in: .whitespacesAndNewlines)
+        var t = v.trimmingCharacters(in: .whitespacesAndNewlines)
+        // xcconfig keeps quotes as part of the value, so `KEY = ""` arrives as two quote marks.
+        if t.count >= 2, t.hasPrefix("\""), t.hasSuffix("\"") { t = String(t.dropFirst().dropLast()) }
         if t.isEmpty || t.hasPrefix("$(") { return nil }
         return t
     }

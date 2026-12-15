@@ -1,7 +1,7 @@
 # Moodify for iOS
 
 Native SwiftUI client for Moodify: YouTube Music streaming, a local library,
-synced lyrics, downloads and DJ sessions. Version 3.6.0 (build 30600),
+synced lyrics, downloads and DJ sessions. Version 3.6.1 (build 30601),
 iOS 17 or later.
 
 Every screen below was captured in the iOS 27.2 simulator (iPhone 18 Pro)
@@ -68,6 +68,15 @@ and tells you when one is out.
 ## Changelog
 
 The same notes live in [`CHANGELOG.md`](CHANGELOG.md).
+
+### [3.6.1] - 2026-12-16
+
+#### Fixed
+- In 3.6.0, empty API key fields were built into the app as two quote
+  marks, so the app treated the Last.fm key, AI key and Together token as
+  set. The app now ignores surrounding quotes, and the release build writes
+  empty values. Web addresses in build settings are no longer cut off at
+  "//".
 
 ### [3.6.0] - 2026-12-16
 

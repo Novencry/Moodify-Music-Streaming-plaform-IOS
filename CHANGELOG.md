@@ -3,7 +3,16 @@
 All notable changes to Moodify for iOS are documented here. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-The current app version is 3.6.0 (build 30600).
+The current app version is 3.6.1 (build 30601).
+
+## [3.6.1] - 2026-12-16
+
+### Fixed
+- In 3.6.0, empty API key fields were built into the app as two quote
+  marks, so the app treated the Last.fm key, AI key and Together token as
+  set. The app now ignores surrounding quotes, and the release build writes
+  empty values. Web addresses in build settings are no longer cut off at
+  "//".
 
 ## [3.6.0] - 2026-12-16
 

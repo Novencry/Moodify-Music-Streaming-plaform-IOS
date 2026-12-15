@@ -54,8 +54,9 @@ jobs:
           os.makedirs("Config", exist_ok=True)
           with open("Config/Secrets.xcconfig", "w") as f:
               for k in keys:
-                  v = os.environ.get(k, "").replace("\\", "\\\\").replace('"', '\\"')
-                  f.write(f'{k} = "{v}"\n')
+                  # xcconfig treats // as a comment; $() expands to nothing and breaks it up.
+                  v = os.environ.get(k, "").replace("\n", " ").strip().replace("//", "/$()/")
+                  f.write(f"{k} = {v}\n")
           print("[secrets] Secrets.xcconfig written from environment (values masked)")
           PY
 
