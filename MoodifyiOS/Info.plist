@@ -50,7 +50,12 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
+		<string>processing</string>
 		<string>remote-notification</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.moodify.player.scheduled-backup</string>
 	</array>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Moodify uses the microphone to recognize songs playing around you.</string>

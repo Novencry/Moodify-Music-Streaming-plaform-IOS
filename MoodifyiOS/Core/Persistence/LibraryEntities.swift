@@ -212,7 +212,14 @@ public extension DBSong {
             thumbnailURL: thumbnailURLString.flatMap(URL.init(string:)),
             explicit: explicit, isVideo: isVideo,
             source: MediaSource(rawValue: sourceRaw) ?? .youtube,
+            directStreamURL: localFileURL,
             downloadedFileName: downloadedFileName)
+    }
+
+    /// The container path changes between installs, so only the file name is trusted.
+    var localFileURL: URL? {
+        guard isLocal, let path = localFilePath else { return nil }
+        return LocalMediaService.localMusicDirectory().appendingPathComponent((path as NSString).lastPathComponent)
     }
     convenience init(media: MediaSong) {
         self.init(

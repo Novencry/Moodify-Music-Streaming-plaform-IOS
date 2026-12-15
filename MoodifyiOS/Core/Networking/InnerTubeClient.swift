@@ -98,7 +98,7 @@ public enum InnerTubeError: Error, LocalizedError, Sendable {
         case .http(let c, let m): return "HTTP \(c)\(m.map { ": \($0)" } ?? "")"
         case .decoding(let m): return "Decoding failed: \(m)"
         case .noStream(let m): return "No playable stream: \(m)"
-        case .botCheck: return "YouTube bot check — try signing in, or wait and retry."
+        case .botCheck: return "YouTube asked to confirm you're not a bot. Try signing in, or wait and retry."
         }
     }
 }
@@ -333,16 +333,14 @@ public final class InnerTubeClient {
         var artists: [ArtistRef] = []
         var thumb: URL?
         var year: Int?
-        YTJSONWalk.visit(obj) { _, node in
-            if title.isEmpty, let h = node["musicResponsiveHeaderRenderer"] as? [String: Any] {
-                title = YTRendererParser.runsText(h["title"] as? [String: Any]) ?? ""
-                if let sub = h["subtitle"] as? [String: Any] {
-                    artists = YTRendererParser.artistRuns(sub["runs"] as? [[String: Any]] ?? [])
-                    let subText = YTRendererParser.runsText(sub) ?? ""
-                    year = YTJSONWalk.yearInText(subText)
-                }
-                thumb = YTRendererParser.bestThumbnail(h["thumbnail"] as? [String: Any])
-            }
+        YTJSONWalk.visit(obj) { key, h in
+            guard title.isEmpty, key == "musicResponsiveHeaderRenderer" else { return }
+            title = YTRendererParser.runsText(h["title"] as? [String: Any]) ?? ""
+            let strapline = (h["straplineTextOne"] as? [String: Any])?["runs"] as? [[String: Any]] ?? []
+            let subtitle = h["subtitle"] as? [String: Any]
+            artists = YTRendererParser.artistRuns(strapline.isEmpty ? (subtitle?["runs"] as? [[String: Any]] ?? []) : strapline)
+            year = YTJSONWalk.yearInText(YTRendererParser.runsText(subtitle) ?? "")
+            thumb = YTRendererParser.bestThumbnail(h["thumbnail"] as? [String: Any])
         }
         let album = AlbumRef(id: browseId, title: title.isEmpty ? "Album" : title, artists: artists, thumbnailURL: thumb, year: year)
         return (album, songs, YTRendererParser.continuationToken(obj), browseId.hasPrefix("VL") ? String(browseId.dropFirst(2)) : nil)
@@ -450,6 +448,15 @@ public final class InnerTubeClient {
         }
     }
 
+    /// AVPlayer cannot open WebM/Opus, so only AAC in MP4 is eligible. Muxed MP4
+    /// (video plus AAC) is the fallback when a response has no audio-only MP4.
+    static func avPlayableAudioFormats(adaptive: [[String: Any]], muxed: [[String: Any]]) -> [[String: Any]] {
+        func mime(_ f: [String: Any]) -> String { f["mimeType"] as? String ?? "" }
+        let audioMP4 = adaptive.filter { mime($0).hasPrefix("audio/mp4") && $0["itag"] != nil }
+        if !audioMP4.isEmpty { return audioMP4 }
+        return muxed.filter { mime($0).hasPrefix("video/mp4") && $0["itag"] != nil }
+    }
+
     public func resolveStream(videoId: String, isVideoPost: Bool = false) async throws -> ResolvedStream {
         let tier = targetTier()
         let cacheKey = "\(videoId)|\(tier)|\(settings.isLoggedIn)"
@@ -471,14 +478,22 @@ public final class InnerTubeClient {
                 return stream
             } catch {
                 lastError = error
-                clientBackoffUntil[client.key] = Date().addingTimeInterval(10 * 60) // Android: 10 min backoff
-                if case .botCheck = error as? InnerTubeError {
-                    // Auth repair: drop login context once and keep trying.
-                    continue
+                if Self.isClientBlocked(error) {
+                    clientBackoffUntil[client.key] = Date().addingTimeInterval(10 * 60)
                 }
             }
         }
         throw lastError ?? InnerTubeError.noStream(videoId)
+    }
+
+    /// Only a refusal aimed at the client itself benches it; a network blip or a
+    /// single unplayable video must not slow down every later song.
+    static func isClientBlocked(_ error: Error) -> Bool {
+        switch error as? InnerTubeError {
+        case .botCheck: return true
+        case .http(let code, _): return code == 403 || code == 429
+        default: return false
+        }
     }
 
     private func resolveStream(videoId: String, client: YTClientProfile, tier: Int, isVideoPost: Bool) async throws -> ResolvedStream {
@@ -496,7 +511,7 @@ public final class InnerTubeClient {
         let obj = try await post(endpoint: "player", client: client, body: body,
                                  includeAuth: client.supportsCookieAuth)
         if let status = (obj["playabilityStatus"] as? [String: Any])?["status"] as? String, status != "OK" {
-            if status == "LOGIN_REQUIRED" || status == "UNPLAYABLE" { throw InnerTubeError.botCheck }
+            if status == "LOGIN_REQUIRED" { throw InnerTubeError.botCheck }
             let reason = (obj["playabilityStatus"] as? [String: Any])?["reason"] as? String ?? status
             throw InnerTubeError.noStream(reason)
         }
@@ -509,15 +524,15 @@ public final class InnerTubeClient {
             ?? ((sd["loudnessDb"] as? NSNumber)?.doubleValue)
         let percDb = (obj["perceptualLoudnessDb"] as? NSNumber)?.doubleValue
 
-        let formats = (sd["adaptiveFormats"] as? [[String: Any]] ?? []) + (sd["formats"] as? [[String: Any]] ?? [])
-        let audioFormats = formats.filter { ($0["mimeType"] as? String ?? "").hasPrefix("audio/") && $0["itag"] != nil }
-        guard !audioFormats.isEmpty else { throw InnerTubeError.noStream("no audio formats") }
+        let adaptive = sd["adaptiveFormats"] as? [[String: Any]] ?? []
+        let muxed = sd["formats"] as? [[String: Any]] ?? []
+        let candidates = Self.avPlayableAudioFormats(adaptive: adaptive, muxed: muxed)
+        guard !candidates.isEmpty else { throw InnerTubeError.noStream("no AAC/MP4 audio format") }
 
         let targetKbps = [1: 70, 2: 128, 3: 160, 4: 320][tier] ?? 160
-        let sorted = audioFormats.sorted { a, b in
+        let sorted = candidates.sorted { a, b in
             let ab = (a["bitrate"] as? NSNumber)?.intValue ?? 0
             let bb = (b["bitrate"] as? NSNumber)?.intValue ?? 0
-            // Closest at-or-above target wins; opus/aac both fine.
             let da = abs(ab / 1000 - targetKbps), db = abs(bb / 1000 - targetKbps)
             if da != db { return da < db }
             return ab > bb
@@ -602,33 +617,19 @@ public final class InnerTubeClient {
         let q = try await next(videoId: videoId, playlistId: nil)
         return q.lyricsBrowseId
     }
+    /// YouTube Music lyrics are plain text with no timings.
     public func lyricsFromBrowse(browseId: String) async throws -> LyricsResult? {
         let obj = try await browse(browseId: browseId)
-        var lines: [LyricLine] = []
-        YTJSONWalk.visit(obj) { _, node in
-            if let r = node["lyricsLineRenderer"] as? [String: Any] {
-                let text = YTRendererParser.runsText(r["runs"] as? [String: Any] ?? r) ?? ""
-                if !text.isEmpty { lines.append(LyricLine(startSec: Double(lines.count * 4), text: text)) }
-            }
-            if let runs = node["runs"] as? [[String: Any]], node["simpleText"] == nil,
-               YTJSONWalk.containsKey(obj: node, key: "lyricLine") { _ = runs }
+        var text = ""
+        YTJSONWalk.visit(obj) { key, node in
+            guard text.isEmpty, key == "musicDescriptionShelfRenderer",
+                  let desc = node["description"] as? [String: Any] else { return }
+            text = YTRendererParser.runsText(desc) ?? ""
         }
-        // Fallback: description-shelf style lyrics text
-        if lines.isEmpty {
-            YTJSONWalk.visit(obj) { _, node in
-                if let r = node["musicDescriptionShelfRenderer"] as? [String: Any],
-                   let desc = r["description"] as? [String: Any] {
-                    let text = YTRendererParser.runsText(desc) ?? ""
-                    if !text.isEmpty {
-                        for (i, part) in text.components(separatedBy: "\n").enumerated() where !part.isEmpty {
-                            lines.append(LyricLine(startSec: Double(i * 4), text: part))
-                        }
-                    }
-                }
-            }
-        }
-        guard !lines.isEmpty else { return nil }
-        return LyricsResult(provider: "YouTube", lines: lines, isSynced: lines.contains { $0.text.hasPrefix("[") })
+        let parts = text.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        guard !parts.isEmpty else { return nil }
+        let lines = parts.map { LyricLine(startSec: 0, text: $0) }
+        return LyricsResult(provider: "YouTube", lines: lines, plainText: text, isSynced: false)
     }
 
     public func transcript(videoId: String) async throws -> [LyricLine] {
@@ -839,7 +840,10 @@ public enum YTJSONWalk {
                 visit(v, body)
             }
         } else if let arr = obj as? [Any] {
-            for el in arr { visit(el, body) }
+            for el in arr {
+                if let child = el as? [String: Any] { body("", child) }
+                visit(el, body)
+            }
         }
     }
     public static func containsKey(obj: Any, key: String) -> Bool {
@@ -1179,29 +1183,12 @@ public enum YTRendererParser {
             }
             let parsed = musicItem([key: node])
             if parsed.song == nil, parsed.album == nil, parsed.artist == nil, parsed.playlist == nil { return }
-            let idx = sections.isEmpty ? ensureSection(nil) : sections.count - 1
-            _ = idx
-            // Append to the most recently opened section (or a default one).
-            let target = sections.count - 1
-            if target < 0 { _ = ensureSection(nil) }
-            let t = max(0, sections.count - 1)
+            if sections.isEmpty { _ = ensureSection(nil) }
+            let t = sections.count - 1
             if let s = parsed.song { sections[t].songs.append(s) }
             if let a = parsed.album { sections[t].albums.append(a) }
             if let a = parsed.artist { sections[t].artists.append(a) }
             if let p = parsed.playlist { sections[t].playlists.append(p) }
-            // See-all browse id
-            if let browse = node["contents"] as? Any, sections[t].browseId == nil {
-                if let shelf = node as? [String: Any], shelf["header"] != nil {
-                    _ = browse
-                }
-            }
-        }
-        // Attach browse ids from shelf headers (endpoint walk)
-        YTJSONWalk.visit(obj) { _, node in
-            if let hdr = node["musicShelfRenderer"] as? [String: Any] { _ = hdr }
-            if let browseId = findBrowseId(in: node), node["title"] != nil || node["header"] != nil {
-                _ = browseId
-            }
         }
         return sections.filter { !$0.isEmpty }
     }
@@ -1241,9 +1228,6 @@ public enum YTRendererParser {
             if let item = node["playlistPanelVideoRenderer"] as? [String: Any],
                let s = songFromPanelRenderer(item), !seen.contains(s.id) {
                 seen.insert(s.id); q.songs.append(s)
-            }
-            if let ep = node["lyricsButtonRenderer"] as? [String: Any] {
-                _ = ep
             }
             if let browseId = findBrowseId(in: node), browseId.hasPrefix("MPLY") {
                 q.lyricsBrowseId = browseId

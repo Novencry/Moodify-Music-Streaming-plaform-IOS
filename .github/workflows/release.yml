@@ -1,0 +1,103 @@
+name: Release (unsigned IPA for Sideloadly)
+
+# Push a tag like v3.6.0 to build an unsigned .ipa and publish it as a GitHub
+# release. The tag must match MARKETING_VERSION in tools/gen_xcodeproj.py, and
+# CHANGELOG.md must have a "## [3.6.0]" section, which becomes the notes.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+# Repository secrets are NOT passed in: Info.plist expands them into the app
+# bundle, and this .ipa is public. Only public identifiers are set below;
+# users enter their own API keys in Settings.
+env:
+  DISCORD_APPLICATION_ID: "1471077862894207160"
+  GITHUB_OWNER: "Novencry"
+  GITHUB_REPO: "Moodify-Music-Streaming-plaform-Android"
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: |
+          APP=$(ls -d /Applications/Xcode_*.app /Applications/Xcode.app 2>/dev/null | sort -r | head -n 1)
+          sudo xcode-select -s "$APP"
+          xcodebuild -version
+
+      - name: Check tag matches app version
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          grep -q "MARKETING_VERSION = ${VERSION};" tools/gen_xcodeproj.py \
+            || { echo "Tag $GITHUB_REF_NAME does not match MARKETING_VERSION in tools/gen_xcodeproj.py"; exit 1; }
+          grep -q "^## \[${VERSION}\]" CHANGELOG.md \
+            || { echo "CHANGELOG.md has no '## [${VERSION}]' section"; exit 1; }
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Write Secrets.xcconfig with public identifiers only
+        run: |
+          python3 - <<'PY'
+          import os
+          keys = ["LASTFM_API_KEY","LASTFM_SECRET","JAMENDO_CLIENT_ID","TOGETHER_BEARER_TOKEN",
+                  "DISCORD_APPLICATION_ID","SPOTIFY_CLIENT_ID","GITHUB_OWNER","GITHUB_REPO",
+                  "AI_API_KEY","AI_ENDPOINT","AI_MODEL","AI_PROVIDER"]
+          os.makedirs("Config", exist_ok=True)
+          with open("Config/Secrets.xcconfig", "w") as f:
+              for k in keys:
+                  v = os.environ.get(k, "").replace("\\", "\\\\").replace('"', '\\"')
+                  f.write(f'{k} = "{v}"\n')
+          PY
+
+      - name: Regenerate Xcode project
+        run: python3 tools/gen_xcodeproj.py
+
+      - name: Build unsigned Release app for iPhone
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project MoodifyiOS.xcodeproj \
+            -scheme MoodifyiOS \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -n 200; tail -n 200 build.log; exit 1; }
+          grep -E "BUILD SUCCEEDED" build.log
+
+      - name: Package IPA
+        run: |
+          APP=build/Build/Products/Release-iphoneos/MoodifyiOS.app
+          test -d "$APP"
+          mkdir -p dist/Payload
+          cp -R "$APP" dist/Payload/
+          (cd dist && zip -qry "Moodify-${VERSION}.ipa" Payload)
+          ls -l dist/*.ipa
+
+      - name: Release notes from CHANGELOG.md
+        run: |
+          python3 - <<'PY'
+          import os, re
+          version = os.environ["VERSION"]
+          text = open("CHANGELOG.md").read()
+          start = text.index(f"## [{version}]")
+          nxt = re.search(r"^## \[", text[start + 1:], re.M)
+          section = text[start: start + 1 + nxt.start()] if nxt else text[start:]
+          body = section.split("\n", 1)[1].strip()
+          install = ("Install with Sideloadly: download the .ipa below, drag it into Sideloadly with "
+                     "your iPhone connected, and sign in with your Apple ID. See the README for details.")
+          open("dist/notes.md", "w").write(install + "\n\n" + body + "\n")
+          PY
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "dist/Moodify-${VERSION}.ipa" \
+            --title "Moodify for iOS ${VERSION}" \
+            --notes-file dist/notes.md \
+            --verify-tag

@@ -27,6 +27,8 @@ public struct HomeView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 8) {
                     moodifyActions
+                    MadeForYouRow()
+                    ReleaseRadarRow()
                     if env.settings.showHomeChips {
                         chipRow
                     }
@@ -453,8 +455,16 @@ public struct PlaylistThumbGridView: View {
     public var size: CGFloat = 150
     @EnvironmentObject private var env: AppEnvironment
     public var body: some View {
+        if let cover = env.library.playlist(id: playlistID)?.thumbnailURLString.flatMap(URL.init(string:)) {
+            ArtworkImage(url: cover, size: size, cornerRadius: 16)
+        } else {
+            mosaic
+        }
+    }
+
+    private var mosaic: some View {
         let songs = env.library.playlistSongs(playlistID: playlistID)
-        GeometryReader { geo in
+        return GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 2), GridItem(.flexible(), spacing: 2)], spacing: 2) {
                 ForEach(0..<4, id: \.self) { i in

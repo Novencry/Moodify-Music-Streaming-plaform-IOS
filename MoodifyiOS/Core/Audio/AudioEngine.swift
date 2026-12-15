@@ -350,8 +350,18 @@ public final class AudioEngine: ObservableObject {
                 asset = AVURLAsset(url: stream.url)
             }
             let item = AVPlayerItem(asset: asset)
+            item.audioTimePitchAlgorithm = .spectral
             if let pos = song.podcastResumeSec, pos > 5 {
                 _ = pos // seek after observer attaches (duration may be unknown) — seek scheduled below
+            }
+            statusObserver = item.observe(\.status, options: [.new]) { [weak self] item, _ in
+                guard item.status == .failed else { return }
+                let error = item.error ?? InnerTubeError.noStream("the stream could not be opened")
+                Task { @MainActor [weak self] in
+                    guard let self, gen == self.generation else { return }
+                    self.isBuffering = false
+                    self.handlePlaybackFailure(song: song, error: error, gen: gen)
+                }
             }
             player.replaceCurrentItem(with: item)
             applyVolume()
@@ -392,10 +402,6 @@ public final class AudioEngine: ObservableObject {
                 let ext = (file as NSString).pathExtension
                 return ResolvedStream(url: url, mimeType: ext.isEmpty ? nil : "audio/\(ext)")
             }
-        }
-        if song.source == .local, let path = song.id.hasPrefix("/") ? song.id : nil {
-            let url = URL(fileURLWithPath: path)
-            return ResolvedStream(url: url)
         }
         // 2) .arch modules (enabled modules tried before YouTube — Android parity)
         if let resolver = moduleResolver, let s = await resolver(song) {
@@ -480,7 +486,9 @@ public final class AudioEngine: ObservableObject {
             }
             // Swap: move next item onto main player at its current position, release other.
             let pos = CMTimeGetSeconds(p2.currentTime())
-            self.player.replaceCurrentItem(with: AVPlayerItem(url: stream.url))
+            let fadeItem = AVPlayerItem(url: stream.url)
+            fadeItem.audioTimePitchAlgorithm = .spectral
+            self.player.replaceCurrentItem(with: fadeItem)
             self.player.volume = self.volume
             await self.playAt(index: idx)
             if pos.isFinite, pos > 0 { self.seek(to: pos) }

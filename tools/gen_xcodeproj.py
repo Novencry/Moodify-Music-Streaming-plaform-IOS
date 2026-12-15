@@ -292,16 +292,19 @@ def main():
         f"INFOPLIST_FILE = MoodifyiOS/Info.plist;",
         f"INFOPLIST_KEY_UILaunchStoryboardName = \"\";",
         f"LD_RUNPATH_SEARCH_PATHS = (\"$(inherited)\", \"@executable_path/Frameworks\");",
-        f"MARKETING_VERSION = 3.5.0;",
-        f"CURRENT_PROJECT_VERSION = 30500;",
+        f"MARKETING_VERSION = 3.6.0;",
+        f"CURRENT_PROJECT_VERSION = 30600;",
         f"PRODUCT_BUNDLE_IDENTIFIER = {BUNDLE_ID};",
         f"PRODUCT_NAME = \"$(TARGET_NAME)\";",
         f"SWIFT_VERSION = 5.0;",
-        f"SWIFT_OPTIMIZATION_LEVEL = \"-Onone\";",
-        f"ENABLE_PREVIEWS = YES;",
         f"GENERATE_INFOPLIST_FILE = NO;",
         f"IPHONEOS_DEPLOYMENT_TARGET = 17.0;",
     ]
+    config_settings = {
+        "Debug": ['SWIFT_OPTIMIZATION_LEVEL = "-Onone";', "ENABLE_PREVIEWS = YES;"],
+        "Release": ['SWIFT_OPTIMIZATION_LEVEL = "-O";', "SWIFT_COMPILATION_MODE = wholemodule;",
+                    "ENABLE_PREVIEWS = NO;"],
+    }
     for cid, cname, _, _ in [
         ("C0DEC0DE0000000000000005", "Debug", "", ""),
         ("C0DEC0DE0000000000000006", "Release", "", ""),
@@ -311,7 +314,7 @@ def main():
         if has_secrets:
             lines.append(f"\t\t\tbaseConfigurationReference = {uid('file', '../Config/Secrets.xcconfig')} /* Secrets.xcconfig */;")
         lines.append("\t\t\tbuildSettings = {")
-        for s in target_build_settings:
+        for s in target_build_settings + config_settings[cname]:
             lines.append(f"\t\t\t\t{s}")
         lines.append("\t\t\t};")
         lines.append(f"\t\t\tname = {cname};")

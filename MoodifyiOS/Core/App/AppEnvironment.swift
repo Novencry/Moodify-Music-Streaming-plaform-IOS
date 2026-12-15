@@ -20,23 +20,21 @@ public final class AppEnvironment: ObservableObject {
     public let ai: AIProviderService
     public let dj: DJService
     public let prompt: PromptPlaylistService
-    public let rss: RSSPodcastService
     public let localMedia: LocalMediaService
     public let modules: ModuleManager
     public let backup: BackupManager
     public let recognition: MusicRecognitionService
-    public let spotify: SpotifyService
-    public let discord: DiscordPresenceService
     public let together: TogetherService
     public let scrobbling: ScrobblingService
     public let scrobbleTimer: ScrobbleTimer
     public let themeState: MoodifyThemeState
+    public let playlistImport: PlaylistImporter
+    public let updates = UpdateChecker()
 
     /// Global song bottom-sheet menu (Android global overlays).
     @Published public var songMenuRequest: MediaSong?
 
     private var cancellables = Set<AnyCancellable>()
-    private var lastDiscordSongID: String?
 
     public init() {
         let settings = AppSettings.shared
@@ -54,23 +52,20 @@ public final class AppEnvironment: ObservableObject {
         self.ai = ai
         self.dj = DJService(settings: settings, library: library, innerTube: innerTube, ai: ai)
         self.prompt = PromptPlaylistService(settings: settings, innerTube: innerTube, ai: ai, catalogs: catalogs)
-        self.rss = RSSPodcastService(settings: settings, library: library)
         self.localMedia = LocalMediaService(library: library)
         let modules = ModuleManager()
         self.modules = modules
         let backup = BackupManager(settings: settings, library: library)
         self.backup = backup
         self.recognition = MusicRecognitionService()
-        self.spotify = SpotifyService(settings: settings, catalogs: catalogs)
-        let discord = DiscordPresenceService(settings: settings)
-        self.discord = discord
         self.together = TogetherService(settings: settings, audio: audio)
         let scrobbling = ScrobblingService(settings: settings)
         self.scrobbling = scrobbling
         self.scrobbleTimer = ScrobbleTimer(service: scrobbling)
         self.themeState = MoodifyThemeState()
+        self.playlistImport = PlaylistImporter(library: library, innerTube: innerTube)
 
-        for publisher in [settings.objectWillChange, library.objectWillChange, themeState.objectWillChange] {
+        for publisher in [settings.objectWillChange, library.objectWillChange, themeState.objectWillChange, updates.objectWillChange] {
             publisher
                 .sink { [weak self] _ in self?.objectWillChange.send() }
                 .store(in: &cancellables)
@@ -91,14 +86,17 @@ public final class AppEnvironment: ObservableObject {
                 library.recordPlay(song)
             }
         }
+        library.onLikeChanged = { [weak self] song, liked in
+            guard let self, settings.isLoggedIn, song.source == .youtube else { return }
+            let innerTube = self.innerTube
+            Task { try? await innerTube.likeVideo(song.id, like: liked) }
+        }
         audio.onTrackStarted = { [weak self] song in
             guard let self else { return }
             Task { await self.scrobbleTimer.trackChanged(to: song) }
             if settings.autoDownloadOnLike && library.isLiked(songID: song.id) {
                 downloads.enqueue(song)
             }
-            lastDiscordSongID = song.id
-            updateDiscordPresence()
         }
         audio.onPlaybackError = { [weak self] song, error in
             guard let self else { return }
@@ -147,13 +145,6 @@ public final class AppEnvironment: ObservableObject {
     }
 
     private func observeAudioForSideEffects() {
-        // Discord presence follows playback state
-        audio.$isPlaying
-            .sink { [weak self] _ in self?.updateDiscordPresence() }
-            .store(in: &cancellables)
-        audio.$currentSong
-            .sink { [weak self] _ in self?.updateDiscordPresence() }
-            .store(in: &cancellables)
         // Scrobble timer ticks off the periodic position updates
         audio.$positionSec
             .sink { [weak self] pos in
@@ -180,23 +171,6 @@ public final class AppEnvironment: ObservableObject {
             .store(in: &cancellables)
     }
 
-    private func updateDiscordPresence() {
-        guard discord.isEnabled else { return }
-        guard let song = audio.currentSong else {
-            Task { await discord.setPresence(nil) }
-            return
-        }
-        let activity = discord.activity(for: song, isPlaying: audio.isPlaying,
-                                        durationSec: audio.durationSec, positionSec: audio.positionSec,
-                                        togetherPartyID: together.roomCode,
-                                        togetherJoinURL: together.listenAlongURL)
-        Task { await discord.setPresence(activity) }
-    }
-
-    public func connectDiscordIfEnabled() {
-        if discord.isEnabled { discord.connect() }
-    }
-    public func disconnectDiscord() { discord.disconnect() }
 
     /// Handle moodify:// deep links (Android manifest: together/join/login, YouTube links).
     public func handleOpenURL(_ url: URL) {
@@ -216,6 +190,8 @@ public final class AppEnvironment: ObservableObject {
                       let port = UInt16(portStr) {
                 Task { await together.joinLAN(host: hostIP, port: port) }
             }
+        case "playlist":
+            playlistImport.importShareLink(url.absoluteString)
         case "login":
             // Login is presented from Settings/Account (WebView cookie extraction).
             break

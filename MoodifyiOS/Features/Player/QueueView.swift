@@ -181,8 +181,11 @@ public struct QueueView: View {
             }
             Menu {
                 Button("Play next") { env.audio.insertNext(song) }
-                Button("Go to artist") { }
-                    .disabled(song.artists.isEmpty)
+                if let artist = song.artists.first {
+                    Button("Go to artist") {
+                        NotificationCenter.default.post(name: .moodifyPushRoute, object: AppRoute.artist(artist.id, artist.name))
+                    }
+                }
                 Button("Song menu") { env.songMenuRequest = song }
             } label: {
                 Image(systemName: "ellipsis").font(.system(size: 15)).frame(width: 32, height: 32)

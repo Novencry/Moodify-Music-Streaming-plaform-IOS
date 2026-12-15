@@ -1,10 +1,6 @@
-// Moodify iOS — downloads (mirrors Android DownloadUtil / ExoDownloadService)
-// GPL-3.0 — see LICENSE / NOTICE.md
-//
-// Android: Media3 DownloadManager, max 3 parallel, resumable, never-evict
-// download cache; downloaded ⇔ song row + format row.
-// iOS: URLSession background downloads (resumable data), max 3 concurrent,
-// files in ApplicationSupport/Downloads, registry in SwiftData.
+// Moodify iOS: background downloads, up to 3 at a time, saved in
+// Application Support/Downloads and recorded in the library.
+// GPL-3.0, see LICENSE / NOTICE.md
 
 import Combine
 import Foundation
@@ -17,6 +13,7 @@ public final class DownloadManager: ObservableObject {
     public var moduleResolver: (@MainActor (MediaSong) async -> ResolvedStream?)?
 
     @Published public private(set) var activeDownloads: [String: Double] = [:] // songID → progress 0...1
+    @Published public var lastError: String?
 
     private var session: URLSession!
     private var continuations: [String: CheckedContinuation<URL, Error>] = [:]
@@ -84,28 +81,37 @@ public final class DownloadManager: ObservableObject {
                 _ = library.upsertSong(song)
                 return
             }
-            let tmpDest = dest.appendingPathExtension("part")
+            PendingDownloads.save(PendingDownload(song: song, fileName: fileName, mimeType: stream.mimeType))
             let downloadedURL = try await withCheckedThrowingContinuation { (cont: CheckedContinuation<URL, Error>) in
                 continuations[song.id] = cont
-                let task = session.downloadTask(with: stream.url)
-                register(taskID: task.taskIdentifier, songID: song.id)
+                var request = URLRequest(url: stream.url)
+                // YouTube serves a plain full-file GET at playback speed; a byte range comes at full speed.
+                request.setValue("bytes=0-", forHTTPHeaderField: "Range")
+                for (name, value) in stream.headers ?? [:] { request.setValue(value, forHTTPHeaderField: name) }
+                let task = session.downloadTask(with: request)
+                task.taskDescription = song.id
                 task.resume()
                 activeDownloads[song.id] = 0.01
             }
-            if downloadedURL.absoluteString.hasSuffix(".part") {
-                if FileManager.default.fileExists(atPath: dest.path) {
-                    try? FileManager.default.removeItem(at: dest)
-                }
-                try FileManager.default.moveItem(at: downloadedURL, to: dest)
-            } else {
-                try FileManager.default.copyItem(at: downloadedURL, to: dest)
-            }
-            let size = (try? FileManager.default.attributesOfItem(atPath: dest.path)[.size] as? NSNumber)?.int64Value ?? 0
-            _ = library.upsertSong(song)
-            library.setDownloaded(songID: song.id, fileName: fileName, mimeType: stream.mimeType, size: size)
+            try complete(songID: song.id, partURL: downloadedURL)
         } catch {
-            print("[MoodifyDownload] failed \(song.id): \(error)")
+            PendingDownloads.remove(song.id)
+            lastError = "Couldn't download \(song.title): \(error.localizedDescription)"
         }
+    }
+
+    /// Moves a finished `.part` file into place and records it. Also runs for a download that
+    /// finished after iOS relaunched the app, using the record saved when it started.
+    private func complete(songID: String, partURL: URL) throws {
+        guard let pending = PendingDownloads.load(songID) else { return }
+        let dest = Self.downloadsDirectory().appendingPathComponent(pending.fileName)
+        if FileManager.default.fileExists(atPath: dest.path) { try? FileManager.default.removeItem(at: dest) }
+        try FileManager.default.moveItem(at: partURL, to: dest)
+        let size = (try? FileManager.default.attributesOfItem(atPath: dest.path)[.size] as? NSNumber)?.int64Value ?? 0
+        _ = library.upsertSong(pending.song)
+        library.setDownloaded(songID: songID, fileName: pending.fileName, mimeType: pending.mimeType, size: size)
+        PendingDownloads.remove(songID)
+        objectWillChange.send()
     }
 
     public func deleteDownload(song: MediaSong) {
@@ -155,7 +161,10 @@ public final class DownloadManager: ObservableObject {
 
     // Called by the session delegate on the main actor.
     func finish(songID: String, url: URL?, error: Error?) {
-        guard let cont = continuations.removeValue(forKey: songID) else { return }
+        guard let cont = continuations.removeValue(forKey: songID) else {
+            if let url { try? complete(songID: songID, partURL: url) } else { PendingDownloads.remove(songID) }
+            return
+        }
         if let error { cont.resume(throwing: error) }
         else if let url { cont.resume(returning: url) }
         else { cont.resume(throwing: URLError(.unknown)) }
@@ -168,16 +177,18 @@ public final class DownloadManager: ObservableObject {
 final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
     static let shared = DownloadDelegate()
     weak var manager: DownloadManager?
-    private var taskSongIDs: [Int: String] = [:]
-    private let lock = NSLock()
+    var backgroundEventsCompletion: (() -> Void)?
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
-        lock.lock(); let sid = taskSongIDs[downloadTask.taskIdentifier]; lock.unlock()
-        guard let manager, let sid else { return }
+        guard let manager, let sid = downloadTask.taskDescription else { return }
         // location is a temp file that disappears after this callback — move it
         // synchronously into Downloads/<songID>.part before finishing.
         let dest = DownloadManager.downloadsDirectory().appendingPathComponent("\(sid).part")
         try? FileManager.default.removeItem(at: dest)
+        if let status = (downloadTask.response as? HTTPURLResponse)?.statusCode, !(200..<300).contains(status) {
+            Task { @MainActor in manager.finish(songID: sid, url: nil, error: InnerTubeError.http(status, nil)) }
+            return
+        }
         do {
             try FileManager.default.moveItem(at: location, to: dest)
             Task { @MainActor in manager.finish(songID: sid, url: dest, error: nil) }
@@ -186,25 +197,41 @@ final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unchecked S
         }
     }
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        lock.lock(); let sid = taskSongIDs[task.taskIdentifier]; lock.unlock()
-        guard let manager, let sid, let error else { return }
+        guard let manager, let sid = task.taskDescription, let error else { return }
         // Only finish with error if we didn't already finish successfully.
         Task { @MainActor in manager.finish(songID: sid, url: nil, error: error) }
     }
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
                     didWriteData bytesWritten: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
-        lock.lock(); let sid = taskSongIDs[downloadTask.taskIdentifier]; lock.unlock()
-        guard let manager, let sid, totalBytesExpectedToWrite > 0 else { return }
+        guard let manager, let sid = downloadTask.taskDescription, totalBytesExpectedToWrite > 0 else { return }
         let frac = Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)
         Task { @MainActor in manager.updateProgress(songID: sid, fraction: frac) }
     }
-    var _register: ((Int, String) -> Void)? { { id, sid in
-        self.lock.lock(); self.taskSongIDs[id] = sid; self.lock.unlock()
-    } }
+    func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
+        DispatchQueue.main.async {
+            self.backgroundEventsCompletion?()
+            self.backgroundEventsCompletion = nil
+        }
+    }
 }
 
-extension DownloadManager {
-    func register(taskID: Int, songID: String) {
-        DownloadDelegate.shared._register?(taskID, songID)
+struct PendingDownload: Codable {
+    var song: MediaSong
+    var fileName: String
+    var mimeType: String?
+}
+
+/// Downloads in flight, kept in UserDefaults so a relaunch can finish them.
+enum PendingDownloads {
+    private static let key = "pendingDownloads"
+    private static func all() -> [String: PendingDownload] {
+        guard let data = UserDefaults.standard.data(forKey: key) else { return [:] }
+        return (try? JSONDecoder().decode([String: PendingDownload].self, from: data)) ?? [:]
     }
+    private static func write(_ value: [String: PendingDownload]) {
+        UserDefaults.standard.set(try? JSONEncoder().encode(value), forKey: key)
+    }
+    static func save(_ item: PendingDownload) { var a = all(); a[item.song.id] = item; write(a) }
+    static func load(_ songID: String) -> PendingDownload? { all()[songID] }
+    static func remove(_ songID: String) { var a = all(); a[songID] = nil; write(a) }
 }

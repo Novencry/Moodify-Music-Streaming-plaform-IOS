@@ -85,10 +85,6 @@ public enum PlayerDesignStyle: String, CaseIterable, Sendable {
     public var label: String { rawValue.replacingOccurrences(of: "_", with: " ") }
 }
 
-public enum SliderStylePref: String, CaseIterable, Sendable {
-    case standard, wavy, thick, circular, simple
-}
-
 public enum SearchSourcePref: String, CaseIterable, Sendable {
     case online, local
 }
@@ -180,14 +176,12 @@ public final class AppSettings: ObservableObject {
         customThemeColorHex = Self.storedStr(defaults, "customThemeColor", "#FA2D48")
         accentColorHex = Self.storedStr(defaults, "accentColorHex", "#FA2D48")
         disableAnimations = Self.storedBool(defaults, "disableAnimations", false)
-        enableHaptics = Self.storedBool(defaults, "enableHapticFeedback", true)
         showHomeChips = Self.storedBool(defaults, "showHomeChips", true)
         playerDesignStyle = PlayerDesignStyle(rawValue: Self.storedStr(defaults, "playerDesignStyle", PlayerDesignStyle.v4.rawValue)) ?? .v4
         playerBackgroundStyle = PlayerBackgroundStyle(rawValue: Self.storedStr(defaults, "playerBackgroundStyle", PlayerBackgroundStyle.blurGradient.rawValue)) ?? .blurGradient
         miniPlayerBackgroundStyle = MiniPlayerBackgroundStyle(rawValue: Self.storedStr(defaults, "miniPlayerBackgroundStyle", MiniPlayerBackgroundStyle.glass.rawValue)) ?? .glass
         navigationBarBackgroundStyle = NavigationBarBackgroundStyle(rawValue: Self.storedStr(defaults, "navigationBarBackgroundStyle", NavigationBarBackgroundStyle.glass.rawValue)) ?? .glass
         navigationBarMode = NavigationBarMode(rawValue: Self.storedStr(defaults, "navigationBarMode", NavigationBarMode.connected.rawValue)) ?? .connected
-        sliderStyle = SliderStylePref(rawValue: Self.storedStr(defaults, "sliderStyle", SliderStylePref.standard.rawValue)) ?? .standard
         blurRadius = Self.storedNum(defaults, "blurRadius", 48)
         backdropBlurAmount = Self.storedInt(defaults, "backdropBlurAmount", 60)
         disableBlur = Self.storedBool(defaults, "disableBlur", false)
@@ -203,21 +197,18 @@ public final class AppSettings: ObservableObject {
         audioQuality = AudioQuality(rawValue: Self.storedStr(defaults, "audioQuality", AudioQuality.auto.rawValue)) ?? .auto
         persistentQueue = Self.storedBool(defaults, "persistentQueue", true)
         preloadNext = Self.storedBool(defaults, "preloadNext", true)
-        skipSilence = Self.storedBool(defaults, "skipSilence", false)
         normalizeAudio = Self.storedBool(defaults, "normalizeAudio", true)     // loudnorm-equivalent toggle
         crossfadeEnabled = Self.storedBool(defaults, "crossfadeEnabled", false)
         crossfadeSeconds = Self.storedNum(defaults, "crossfadeDuration", 5)
-        pauseOnDeviceMute = Self.storedBool(defaults, "pauseOnDeviceMute", false)
         autoDownloadOnLike = Self.storedBool(defaults, "autoDownloadOnLike", false)
         autoSkipOnError = Self.storedBool(defaults, "autoSkipOnError", true)
-        sleepTimerDefaultMinutes = Self.storedInt(defaults, "sleepTimerDefaultMinutes", 0)
         historyDurationSeconds = Self.storedInt(defaults, "historyDuration", 30)
         sponsorBlockEnabled = Self.storedBool(defaults, "sponsorBlockEnabled", true)
         sponsorBlockCategories = Self.storedStr(defaults, "sponsorBlockCategories", "sponsor,intro,outro,selfpromo")
         lowDataMode = Self.storedBool(defaults, "lowDataMode", false)
 
         lyricsMode = LyricsRenderMode(rawValue: Self.storedStr(defaults, "lyricsMode", LyricsRenderMode.enhanced.rawValue)) ?? .enhanced
-        lyricsProviderOrder = Self.storedStr(defaults, "lyricsProviderOrder", "betterlyrics,lrclib,kugou,simpmusic,unison,paxsenix,binimum,megalobiz,youlyplus,lrcred,lyricsovh")
+        lyricsProviderOrder = Self.storedStr(defaults, "lyricsProviderOrder", "betterlyrics,lrclib,kugou,simpmusic,unison,paxsenix,binimum,megalobiz,lrcred,lyricsovh")
         enableBetterLyrics = Self.storedBool(defaults, "enableBetterLyrics", true)
         enableLrcLib = Self.storedBool(defaults, "enableLrclib", true)
         enableKugou = Self.storedBool(defaults, "enableKugou", true)
@@ -233,12 +224,9 @@ public final class AppSettings: ObservableObject {
 
         pauseListeningHistory = Self.storedBool(defaults, "pauseListeningHistory", false)
         pauseSearchHistory = Self.storedBool(defaults, "pauseSearchHistory", false)
-        hideExplicitSongs = Self.storedBool(defaults, "hideExplicitSongs", false)
-        hideVideos = Self.storedBool(defaults, "hideVideos", false)
         contentLanguage = Self.storedStr(defaults, "contentLanguage", "en")
         contentCountry = Self.storedStr(defaults, "contentCountry", "US")
         searchSource = SearchSourcePref(rawValue: Self.storedStr(defaults, "searchSource", SearchSourcePref.online.rawValue)) ?? .online
-        showSpotifyPlaylists = Self.storedBool(defaults, "showSpotifyPlaylists", false)
         onboardingCompleted = Self.storedBool(defaults, "onboardingCompleted", false)
 
         // Integrations / Moodify
@@ -246,22 +234,16 @@ public final class AppSettings: ObservableObject {
         lastFmApiKey = Self.storedStr(defaults, "LASTFM_API_KEY", "")
         lastFmSecret = Self.storedStr(defaults, "LASTFM_SECRET", "")
         listenBrainzToken = Self.storedStr(defaults, "listenBrainzToken", "")
-        discordEnabled = Self.storedBool(defaults, "discordEnabled", false)
-        discordAccessToken = Self.storedStr(defaults, "discordAccessToken", "")
-        discordShowWhenPaused = Self.storedBool(defaults, "discordShowWhenPaused", true)
-        jamendoClientID = Self.storedStr(defaults, "JAMENDO_CLIENT_ID", "")
         togetherBearerToken = Self.storedStr(defaults, "TOGETHER_BEARER_TOKEN", "moodify-together")
         aiProvider = AIProviderKind(rawValue: Self.storedStr(defaults, "aiProvider", AIProviderKind.none.rawValue)) ?? .none
         aiEndpoint = Self.storedStr(defaults, "aiEndpoint", "")
         aiApiKey = Self.storedStr(defaults, "aiApiKey", "")
         aiModel = Self.storedStr(defaults, "aiModel", "")
         djTTSEnabled = Self.storedBool(defaults, "djTTSEnabled", true)
-        podcastAutoDownload = Self.storedBool(defaults, "podcastAutoDownload", false)
         canvasEnabled = Self.storedBool(defaults, "moodifyCanvas", true)   // looping artwork videos (Android Canvas)
         proxyHost = Self.storedStr(defaults, "proxyHost", "")
         proxyPort = Self.storedInt(defaults, "proxyPort", 0)
-        dohURL = Self.storedStr(defaults, "dohURL", "")
-        youtubeCookie = Self.storedStr(defaults, "youtubeCookie", "")
+        youtubeCookie = Self.migratedCookie(defaults)
         visitorData = Self.storedStr(defaults, "visitorData", "")
         dataSyncID = Self.storedStr(defaults, "dataSyncID", "")
         accountName = Self.storedStr(defaults, "accountName", "")
@@ -294,14 +276,12 @@ public final class AppSettings: ObservableObject {
     @Published public var customThemeColorHex: String { didSet { setStr(customThemeColorHex, "customThemeColor") } }
     @Published public var accentColorHex: String { didSet { setStr(accentColorHex, "accentColorHex") } }
     @Published public var disableAnimations: Bool { didSet { setBool(disableAnimations, "disableAnimations") } }
-    @Published public var enableHaptics: Bool { didSet { setBool(enableHaptics, "enableHapticFeedback") } }
     @Published public var showHomeChips: Bool { didSet { setBool(showHomeChips, "showHomeChips") } }
     @Published public var playerDesignStyle: PlayerDesignStyle { didSet { setStr(playerDesignStyle.rawValue, "playerDesignStyle") } }
     @Published public var playerBackgroundStyle: PlayerBackgroundStyle { didSet { setStr(playerBackgroundStyle.rawValue, "playerBackgroundStyle") } }
     @Published public var miniPlayerBackgroundStyle: MiniPlayerBackgroundStyle { didSet { setStr(miniPlayerBackgroundStyle.rawValue, "miniPlayerBackgroundStyle") } }
     @Published public var navigationBarBackgroundStyle: NavigationBarBackgroundStyle { didSet { setStr(navigationBarBackgroundStyle.rawValue, "navigationBarBackgroundStyle") } }
     @Published public var navigationBarMode: NavigationBarMode { didSet { setStr(navigationBarMode.rawValue, "navigationBarMode") } }
-    @Published public var sliderStyle: SliderStylePref { didSet { setStr(sliderStyle.rawValue, "sliderStyle") } }
     @Published public var blurRadius: Double { didSet { setNum(blurRadius, "blurRadius") } }
     @Published public var backdropBlurAmount: Int { didSet { setInt(backdropBlurAmount, "backdropBlurAmount") } }
     @Published public var disableBlur: Bool { didSet { setBool(disableBlur, "disableBlur") } }
@@ -319,14 +299,11 @@ public final class AppSettings: ObservableObject {
     @Published public var audioQuality: AudioQuality { didSet { setStr(audioQuality.rawValue, "audioQuality") } }
     @Published public var persistentQueue: Bool { didSet { setBool(persistentQueue, "persistentQueue") } }
     @Published public var preloadNext: Bool { didSet { setBool(preloadNext, "preloadNext") } }
-    @Published public var skipSilence: Bool { didSet { setBool(skipSilence, "skipSilence") } }
     @Published public var normalizeAudio: Bool { didSet { setBool(normalizeAudio, "normalizeAudio") } }
     @Published public var crossfadeEnabled: Bool { didSet { setBool(crossfadeEnabled, "crossfadeEnabled") } }
     @Published public var crossfadeSeconds: Double { didSet { setNum(crossfadeSeconds, "crossfadeDuration") } }
-    @Published public var pauseOnDeviceMute: Bool { didSet { setBool(pauseOnDeviceMute, "pauseOnDeviceMute") } }
     @Published public var autoDownloadOnLike: Bool { didSet { setBool(autoDownloadOnLike, "autoDownloadOnLike") } }
     @Published public var autoSkipOnError: Bool { didSet { setBool(autoSkipOnError, "autoSkipOnError") } }
-    @Published public var sleepTimerDefaultMinutes: Int { didSet { setInt(sleepTimerDefaultMinutes, "sleepTimerDefaultMinutes") } }
     /// Android `historyDuration` (default 30s, range 5–60): a play counts only after this many seconds.
     @Published public var historyDurationSeconds: Int { didSet { setInt(historyDurationSeconds, "historyDuration") } }
     @Published public var sponsorBlockEnabled: Bool { didSet { setBool(sponsorBlockEnabled, "sponsorBlockEnabled") } }
@@ -352,12 +329,9 @@ public final class AppSettings: ObservableObject {
     // MARK: - Content / privacy
     @Published public var pauseListeningHistory: Bool { didSet { setBool(pauseListeningHistory, "pauseListeningHistory") } }
     @Published public var pauseSearchHistory: Bool { didSet { setBool(pauseSearchHistory, "pauseSearchHistory") } }
-    @Published public var hideExplicitSongs: Bool { didSet { setBool(hideExplicitSongs, "hideExplicitSongs") } }
-    @Published public var hideVideos: Bool { didSet { setBool(hideVideos, "hideVideos") } }
     @Published public var contentLanguage: String { didSet { setStr(contentLanguage, "contentLanguage") } }
     @Published public var contentCountry: String { didSet { setStr(contentCountry, "contentCountry") } }
     @Published public var searchSource: SearchSourcePref { didSet { setStr(searchSource.rawValue, "searchSource") } }
-    @Published public var showSpotifyPlaylists: Bool { didSet { setBool(showSpotifyPlaylists, "showSpotifyPlaylists") } }
     @Published public var onboardingCompleted: Bool { didSet { setBool(onboardingCompleted, "onboardingCompleted") } }
 
     // MARK: - Integrations / Moodify / account
@@ -365,22 +339,29 @@ public final class AppSettings: ObservableObject {
     @Published public var lastFmApiKey: String { didSet { setStr(lastFmApiKey, "LASTFM_API_KEY") } }
     @Published public var lastFmSecret: String { didSet { setStr(lastFmSecret, "LASTFM_SECRET") } }
     @Published public var listenBrainzToken: String { didSet { setBoolLike(listenBrainzToken, "listenBrainzToken") } }
-    @Published public var discordEnabled: Bool { didSet { setBool(discordEnabled, "discordEnabled") } }
-    @Published public var discordAccessToken: String { didSet { setStr(discordAccessToken, "discordAccessToken") } }
-    @Published public var discordShowWhenPaused: Bool { didSet { setBool(discordShowWhenPaused, "discordShowWhenPaused") } }
-    @Published public var jamendoClientID: String { didSet { setStr(jamendoClientID, "JAMENDO_CLIENT_ID") } }
     @Published public var togetherBearerToken: String { didSet { setStr(togetherBearerToken, "TOGETHER_BEARER_TOKEN") } }
     @Published public var aiProvider: AIProviderKind { didSet { setStr(aiProvider.rawValue, "aiProvider") } }
     @Published public var aiEndpoint: String { didSet { setStr(aiEndpoint, "aiEndpoint") } }
     @Published public var aiApiKey: String { didSet { setStr(aiApiKey, "aiApiKey") } }
     @Published public var aiModel: String { didSet { setStr(aiModel, "aiModel") } }
     @Published public var djTTSEnabled: Bool { didSet { setBool(djTTSEnabled, "djTTSEnabled") } }
-    @Published public var podcastAutoDownload: Bool { didSet { setBool(podcastAutoDownload, "podcastAutoDownload") } }
     @Published public var canvasEnabled: Bool { didSet { setBool(canvasEnabled, "moodifyCanvas") } }
     @Published public var proxyHost: String { didSet { setStr(proxyHost, "proxyHost") } }
     @Published public var proxyPort: Int { didSet { setInt(proxyPort, "proxyPort") } }
-    @Published public var dohURL: String { didSet { setStr(dohURL, "dohURL") } }
-    @Published public var youtubeCookie: String { didSet { setStr(youtubeCookie, "youtubeCookie") } }
+    @Published public var youtubeCookie: String {
+        didSet {
+            if youtubeCookie.isEmpty { Self.secrets.delete(key: "youtubeCookie") }
+            else { Self.secrets.set(youtubeCookie, key: "youtubeCookie") }
+        }
+    }
+    private static let secrets = KeychainStore(service: "com.moodify.player.account")
+    private static func migratedCookie(_ defaults: UserDefaults) -> String {
+        if let legacy = defaults.string(forKey: "youtubeCookie") {
+            if !legacy.isEmpty { secrets.set(legacy, key: "youtubeCookie") }
+            defaults.removeObject(forKey: "youtubeCookie")
+        }
+        return secrets.get(key: "youtubeCookie") ?? ""
+    }
     @Published public var visitorData: String { didSet { setStr(visitorData, "visitorData") } }
     @Published public var dataSyncID: String { didSet { setStr(dataSyncID, "dataSyncID") } }
     @Published public var accountName: String { didSet { setStr(accountName, "accountName") } }

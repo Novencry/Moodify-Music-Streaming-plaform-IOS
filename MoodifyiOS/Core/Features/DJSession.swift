@@ -177,10 +177,10 @@ public final class DJService: ObservableObject {
         let first = songs.first
         let trackBit = first.map { "\"\($0.title)\" by \($0.artistNamesJoined)" } ?? "some favorites"
         switch theme {
-        case .onRepeat: return "Welcome back. Kicking off with \(trackBit) — your most-played, on repeat."
+        case .onRepeat: return "Welcome back. Kicking off with \(trackBit), your most played, on repeat."
         case .throwbacks: return "Time travel, Moodify style. Starting with \(trackBit) from way back when."
         case .artistDeepDive: return "Deep dive time. We're going all in on the artist behind \(trackBit)."
-        case .newDiscoveries: return "Something new for your ears — discoveries around \(trackBit)."
+        case .newDiscoveries: return "Something new for your ears: discoveries around \(trackBit)."
         case .likedRewind: return "A rewind of the songs you loved most, starting with \(trackBit)."
         case .timeOfDayVibe: return "Setting the vibe, starting with \(trackBit). Sit back and enjoy."
         }

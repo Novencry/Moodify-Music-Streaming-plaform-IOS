@@ -2,6 +2,7 @@
 // GPL-3.0, see LICENSE / NOTICE.md
 
 import SwiftUI
+import UniformTypeIdentifiers
 
 public enum LibraryFilter: String, CaseIterable, Sendable {
     case playlists, albums, artists
@@ -19,6 +20,9 @@ public struct LibraryTabView: View {
     @AppStorage("libraryFilter") private var filterRaw = ""
     @State private var showCreatePlaylist = false
     @State private var newPlaylistTitle = ""
+    @State private var importPrompt: PlaylistImportPrompt?
+    @State private var importLinkText = ""
+    @State private var showImportFilePicker = false
 
     public init() {}
 
@@ -43,6 +47,37 @@ public struct LibraryTabView: View {
                 newPlaylistTitle = ""
             }
         }
+        .alert(importPrompt?.title ?? "", isPresented: Binding(
+            get: { importPrompt != nil },
+            set: { if !$0 { importPrompt = nil } }
+        ), presenting: importPrompt) { prompt in
+            TextField(prompt.placeholder, text: $importLinkText)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.URL)
+            Button("Import") { runImport(prompt) }
+            Button("Cancel", role: .cancel) { importLinkText = "" }
+        } message: { prompt in
+            Text(prompt.message)
+        }
+        .fileImporter(isPresented: $showImportFilePicker, allowedContentTypes: Self.importFileTypes) { result in
+            env.playlistImport.importFile(result)
+        }
+        .playlistImportSheet(env.playlistImport)
+    }
+
+    private static let importFileTypes: [UTType] = [
+        UTType(filenameExtension: "m3u"), UTType(filenameExtension: "m3u8"), .m3uPlaylist, .json, .plainText,
+    ].compactMap { $0 }
+
+    private func runImport(_ prompt: PlaylistImportPrompt) {
+        let text = importLinkText.trimmingCharacters(in: .whitespacesAndNewlines)
+        importLinkText = ""
+        guard !text.isEmpty else { return }
+        switch prompt {
+        case .spotify: env.playlistImport.importSpotify(link: text)
+        case .link: env.playlistImport.importLink(text)
+        }
     }
 
     private var filterBar: some View {
@@ -58,12 +93,16 @@ public struct LibraryTabView: View {
                 .buttonStyle(.plain)
             }
             Spacer(minLength: 0)
-            Button { showCreatePlaylist = true } label: {
+            Menu {
+                Button { showCreatePlaylist = true } label: { Label("New playlist", systemImage: "plus") }
+                Button { importPrompt = .spotify } label: { Label("Import from Spotify", systemImage: "music.note.list") }
+                Button { importPrompt = .link } label: { Label("Import from link", systemImage: "link") }
+                Button { showImportFilePicker = true } label: { Label("Import file", systemImage: "doc") }
+            } label: {
                 Image(systemName: "plus").font(.system(size: 20, weight: .regular))
                     .frame(width: 36, height: 36)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("New playlist")
+            .accessibilityLabel("Add playlist")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
@@ -91,12 +130,12 @@ public struct LibraryTabView: View {
     @ViewBuilder
     private var itemRows: some View {
         let playlists = (filter == nil || filter == .playlists) ? env.library.allPlaylists().sorted { $0.lastModifiedDate > $1.lastModifiedDate } : []
-        let albums = (filter == nil || filter == .albums) ? env.library.allAlbums() : []
-        let artists = (filter == nil || filter == .artists) ? env.library.allArtists() : []
+        let albums = (filter == nil || filter == .albums) ? env.library.savedAlbums() : []
+        let artists = (filter == nil || filter == .artists) ? env.library.savedArtists() : []
 
         ForEach(playlists, id: \.id) { pl in
             NavigationLink(value: AppRoute.localPlaylist(pl.id)) {
-                itemRow(url: pl.thumbnailURLString, round: false, title: pl.title,
+                itemRow(url: pl.thumbnailURLString ?? env.library.playlistSongs(playlistID: pl.id).first?.thumbnailURL?.absoluteString, round: false, title: pl.title,
                         subtitle: songCount(env.library.playlistSongs(playlistID: pl.id).count))
             }
             .buttonStyle(.plain)
@@ -129,8 +168,8 @@ public struct LibraryTabView: View {
     private var emptyText: String {
         switch filter {
         case .playlists: return "No playlists yet. Tap + to make one."
-        case .albums: return "No saved albums yet."
-        case .artists: return "No saved artists yet."
+        case .albums: return "Albums of songs you like show up here."
+        case .artists: return "Artists you follow or like songs by show up here."
         case nil: return ""
         }
     }

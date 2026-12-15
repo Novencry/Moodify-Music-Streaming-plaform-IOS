@@ -1,18 +1,37 @@
 # Moodify for iOS
 
 Native SwiftUI client for Moodify: YouTube Music streaming, a local library,
-synced lyrics, downloads and DJ sessions. Version 3.5.0 (build 30500),
+synced lyrics, downloads and DJ sessions. Version 3.6.0 (build 30600),
 iOS 17 or later.
 
-This `azu` branch holds the UI rework from 2026-12-13. Every screen below was
-captured in the iOS 27.2 simulator (iPhone 18 Pro) after the changes in the
-changelog.
+Every screen below was captured in the iOS 27.2 simulator (iPhone 18 Pro)
+after the changes in the changelog.
 
 **Contents**
+- [Install](#install)
 - [Screenshots](#screenshots)
 - [Changelog](#changelog)
 - [Build](#build)
 - [License](#license)
+
+## Install
+
+Moodify for iOS is not on the App Store. Install it with
+[Sideloadly](https://sideloadly.io) from a Mac or Windows PC:
+
+1. Download `Moodify-<version>.ipa` from the
+   [latest release](https://github.com/Novencry/Moodify-Music-Streaming-plaform-IOS/releases/latest).
+2. Connect your iPhone with a cable, open Sideloadly, and drag the `.ipa` in.
+3. Enter your Apple ID and press Start. Sideloadly signs the app for your
+   device.
+4. On the iPhone, open Settings > General > VPN & Device Management, trust
+   your Apple ID, and turn on Developer Mode if iOS asks for it.
+
+With a free Apple ID the app has to be re-signed every 7 days; Sideloadly can
+do this automatically while your phone is on the same network. To update,
+install the new `.ipa` the same way, with the same Apple ID, over the old one;
+your library stays on the phone. Moodify checks for new releases once a day
+and tells you when one is out.
 
 ## Screenshots
 
@@ -50,12 +69,82 @@ changelog.
 
 The same notes live in [`CHANGELOG.md`](CHANGELOG.md).
 
-### [Unreleased]
+### [3.6.0] - 2026-12-16
 
-Work from 2026-12-13, tested in the iOS 27.2 simulator (iPhone 18 Pro).
-Not released.
+Unsigned `.ipa` for sideloading with Sideloadly. Tested in the iOS 27.2
+simulator (iPhone 18 Pro); not yet tested on a physical iPhone.
+
+#### Added
+- **Update check** for sideloaded installs. Once a day the app asks GitHub
+  Releases for a newer version and offers it once ("Get update" opens the
+  release page). Settings > Updates shows the installed version and a "Check
+  for updates" button. An iPhone app installed with Sideloadly cannot replace
+  itself, so the update is still installed with Sideloadly.
+- **Made for You** on Home: Discover Weekly, Daily Mix and a Daylist named
+  for the time of day, ported from the desktop app's mix builders. They are
+  built from your history, likes and playlists plus YouTube Music radio,
+  refresh weekly, daily and per time block, and fall back to Quick Picks on
+  a new install.
+- **Release Radar** on Home: recent albums and singles from artists you
+  follow or play most, with a local notification for new ones when
+  notifications are already allowed.
+- **Playlist import** from the Library "+" menu: a Spotify playlist link (no
+  Spotify account needed), a Moodify share link or `moodify://playlist/`
+  link from the desktop app, or a `.m3u`, `.m3u8` or `.moodify-playlist.json`
+  file. Each song is matched to YouTube Music by title, artist and length,
+  with progress, Cancel and an "Imported N of M songs" summary.
+- Following an artist is saved on the phone, shows them in Library and feeds
+  Release Radar. When signed in, likes and follows also reach your YouTube
+  Music account.
 
 #### Fixed
+- **Downloads ran at playback speed** (about 107 seconds for one song)
+  because YouTube slows plain full-file requests. Downloads now ask for a
+  byte range and finish in a second or two.
+- A download that finished while the app was closed was dropped. Each
+  download now records its song and file name, so iOS can hand it over after
+  a relaunch. A server error page is no longer saved as a song, and failures
+  show on the Downloaded page.
+- Imported audio files did not appear in Local files until the app was
+  reopened, and a rescan after reinstalling the app would have deleted them.
+- Word-by-word lyrics split words into syllables ("real i zed") and long
+  lines ran off the left edge. Wide cover art could push the lyrics, player
+  and playlist backgrounds off screen; all of them now use one bounded image
+  view.
+- Spotify imports keep the playlist cover. Playlists without a cover show
+  their first song's artwork in Library and on Home.
+- The player showed "Playing from" twice, and several screens still used
+  em dashes.
+- **Radio and "Up next" were always empty.** The YouTube Music response
+  walker skipped dictionaries stored in lists, so Start radio, the endless
+  queue, album headers and YouTube's own lyrics found nothing. Radio now
+  returns 50 songs for a test track instead of 0.
+- Album pages showed a generic "Album" with no artwork or artist.
+- Opening an album saved its songs and artists into the Library, and
+  importing a playlist filled Library with every artist in it. Library now
+  lists albums of liked songs and artists you follow or like songs by.
+- A network blip benched a YouTube client for 10 minutes, and an unplayable
+  video was reported as a bot check.
+- Make a playlist could queue an unrelated first search result when nothing
+  matched.
+- Playback speed changed pitch too; pitch now stays the same.
+- "Go to artist" in the queue did nothing.
+- A wide cover image pushed playlist headers off center.
+- The scheduled backup was never allowed to run (missing background task
+  registration), and finished background downloads could be dropped after
+  the app was relaunched.
+- The sign-in cookie is stored in the Keychain instead of plain settings.
+- **YouTube songs could not play.** Stream selection picked the bitrate
+  closest to the quality setting without checking the format, so every
+  setting chose WebM/Opus, which AVPlayer cannot open. Only AAC in MP4 is
+  now eligible, with muxed MP4 as a fallback. Downloads used the same
+  choice and now save playable `.m4a` files.
+- A stream that failed to open left the player stuck. Track load failures
+  are now observed, so the error shows and "Auto-skip on error" moves on.
+- Imported local songs lost their file location when reloaded from the
+  library, so they were sent to YouTube and failed.
+- BetterLyrics never returned lyrics because the app called the service's
+  index page instead of `/getLyrics`.
 - **YouTube Music content was always empty.** The response walker never
   passed list items to the item parser, so Home, Search, Explore and New
   Releases showed nothing. All four now load real content.
@@ -152,6 +241,15 @@ Not released.
 - The Deezer, Catalogs and RSS Podcasts pages, the settings that only fed
   them (Jamendo client ID, RSS auto-download, Together bearer token) and the
   RSS podcasts storage row. "Moodify" settings is now "DJ".
+- The Equalizer (its bands never reached the audio), the unreachable Live
+  radio, Jamendo, Deezer and iTunes catalog code, the RSS podcast service,
+  the old Spotify sign-in screens, and settings nothing read (skip silence,
+  haptics, seek slider style, default sleep timer, hide explicit, hide
+  videos, DNS over HTTPS, Jamendo ID).
+- Discord Rich Presence that signed in with a pasted Discord account token.
+  It broke Discord's rules on automating personal accounts and sent cover
+  art Discord rejects. Presence will return through Discord's official
+  Social SDK.
 
 ## Build
 
