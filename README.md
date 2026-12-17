@@ -16,22 +16,76 @@ after the changes in the changelog.
 
 ## Install
 
-Moodify for iOS is not on the App Store. Install it with
-[Sideloadly](https://sideloadly.io) from a Mac or Windows PC:
+Moodify for iOS is not on the App Store. It ships as an unsigned `.ipa` file
+that you install yourself with [Sideloadly](https://sideloadly.io), which signs
+it with your own Apple ID.
+
+### What you need
+
+- An iPhone or iPad on iOS 17 or later.
+- A Mac or Windows PC with [Sideloadly](https://sideloadly.io) installed. On
+  Windows, also install iTunes and iCloud from Apple's website (not the
+  Microsoft Store versions), because Sideloadly uses their device drivers.
+- An Apple ID. A free one works; a paid developer account removes the
+  7-day limit described below. A secondary Apple ID is fine.
+- A USB cable for the first install.
+
+### First install
 
 1. Download `Moodify-<version>.ipa` from the
    [latest release](https://github.com/Novencry/Moodify-Music-Streaming-plaform-IOS/releases/latest).
-2. Connect your iPhone with a cable, open Sideloadly, and drag the `.ipa` in.
-3. Enter your Apple ID and press Start. Sideloadly signs the app for your
-   device.
-4. On the iPhone, open Settings > General > VPN & Device Management, trust
-   your Apple ID, and turn on Developer Mode if iOS asks for it.
+2. Connect the iPhone to the computer with the cable, unlock it, and tap
+   **Trust** if it asks whether to trust this computer.
+3. Open Sideloadly. Check that your iPhone is selected in the **iDevice**
+   list.
+4. Drag the `.ipa` onto the Sideloadly window (or click the IPA icon and pick
+   the file).
+5. Type your Apple ID email in the **Apple account** field and click
+   **Start**. Enter your Apple ID password, and the two-factor code if asked.
+   Sideloadly sends these only to Apple to create the signing certificate.
+6. Wait for **Done.** in the Sideloadly log. Moodify now appears on the
+   iPhone home screen.
+7. On the iPhone, open **Settings > General > VPN & Device Management**, tap
+   your Apple ID under Developer App, and tap **Trust**.
+8. If iOS shows "Developer Mode required", open **Settings > Privacy &
+   Security > Developer Mode**, turn it on, and restart the iPhone when asked.
+9. Open Moodify. You can sign in to YouTube Music from the onboarding screens
+   or later from Settings.
 
-With a free Apple ID the app has to be re-signed every 7 days; Sideloadly can
-do this automatically while your phone is on the same network. To update,
-install the new `.ipa` the same way, with the same Apple ID, over the old one;
-your library stays on the phone. Moodify checks for new releases once a day
-and tells you when one is out.
+### Keeping it working (free Apple ID)
+
+Apps signed with a free Apple ID stop opening after **7 days**. To refresh
+before then, either:
+
+- connect the iPhone and install the same `.ipa` again with Sideloadly, or
+- in Sideloadly, turn on **Auto Refresh** (in the advanced options) and keep
+  the computer on with Sideloadly running and the iPhone on the same Wi-Fi.
+
+A free Apple ID can also only have 3 sideloaded apps installed at a time.
+
+Your library, playlists, downloads and settings stay on the phone when you
+refresh or update, as long as you use the same Apple ID.
+
+### Updating
+
+Moodify checks GitHub once a day and shows "Moodify X is available" when a
+new release is out. You can also check in **Settings > Updates**. To update,
+download the new `.ipa` from the release page and install it with Sideloadly
+over the current app, with the same Apple ID, exactly as in the first install.
+Do not delete the old app first, or your library is lost.
+
+### Common problems
+
+| Message | Fix |
+|---|---|
+| "Untrusted Developer" when opening the app | Settings > General > VPN & Device Management, trust your Apple ID (step 7). |
+| "Developer Mode required" | Settings > Privacy & Security > Developer Mode, turn it on, restart (step 8). |
+| App opens and closes right away after a week | The 7-day signature expired. Install the `.ipa` again with Sideloadly. |
+| Sideloadly: "maximum number of apps" | A free Apple ID allows 3 sideloaded apps. Delete one, or use another Apple ID. |
+| Sideloadly does not see the iPhone (Windows) | Install iTunes and iCloud from apple.com, reconnect the cable, and tap Trust on the iPhone. |
+
+Other sideloading tools such as AltStore or SideStore can install the same
+`.ipa`.
 
 ## Screenshots
 
