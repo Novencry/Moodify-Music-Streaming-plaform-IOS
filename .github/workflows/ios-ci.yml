@@ -6,6 +6,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+# A newer push to the same branch replaces the queued or running build.
+concurrency:
+  group: ios-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 # Repository secrets are NOT passed in: Info.plist expands them into the app
 # bundle, and this workflow uploads the built app and .ipa as artifacts that
 # any signed-in GitHub user can download. CI only needs to compile, so only
@@ -19,7 +24,7 @@ jobs:
   build:
     # macos-14 images were retired by GitHub ("macos-14-arm64-us-default is
     # not supported"); macos-15 (arm64, Xcode 16) is the current cloud Mac.
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
 
@@ -27,7 +32,7 @@ jobs:
         # Pick the NEWEST Xcode: the oldest 16.0's iOS 18.0 SDK has no matching
         # simulator runtime on current runner images (actool errors out).
         run: |
-          APP=$(ls -d /Applications/Xcode_*.app /Applications/Xcode.app 2>/dev/null | sort -r | head -n 1)
+          APP=$(ls -d /Applications/Xcode_*.app /Applications/Xcode.app 2>/dev/null | sort -V | tail -n 1)
           echo "Selected $APP"
           sudo xcode-select -s "$APP"
           xcodebuild -version || true
@@ -139,7 +144,7 @@ jobs:
   screenshots:
     name: Capture simulator screenshots
     needs: build
-    runs-on: macos-15
+    runs-on: macos-26
     continue-on-error: true
     steps:
       - name: Download simulator app

@@ -6,6 +6,12 @@ name: Release (unsigned IPA for Sideloadly)
 on:
   push:
     tags: ["v*"]
+  # Retry a release whose run never got a Mac, without re-pushing the tag.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to release, for example v3.6.1"
+        required: true
 
 permissions:
   contents: write
@@ -20,21 +26,25 @@ env:
 
 jobs:
   release:
-    runs-on: macos-15
+    runs-on: macos-26
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Select newest Xcode
         run: |
-          APP=$(ls -d /Applications/Xcode_*.app /Applications/Xcode.app 2>/dev/null | sort -r | head -n 1)
+          APP=$(ls -d /Applications/Xcode_*.app /Applications/Xcode.app 2>/dev/null | sort -V | tail -n 1)
           sudo xcode-select -s "$APP"
           xcodebuild -version
 
       - name: Check tag matches app version
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${TAG#v}"
           grep -q "MARKETING_VERSION = ${VERSION};" tools/gen_xcodeproj.py \
-            || { echo "Tag $GITHUB_REF_NAME does not match MARKETING_VERSION in tools/gen_xcodeproj.py"; exit 1; }
+            || { echo "Tag $TAG does not match MARKETING_VERSION in tools/gen_xcodeproj.py"; exit 1; }
           grep -q "^## \[${VERSION}\]" CHANGELOG.md \
             || { echo "CHANGELOG.md has no '## [${VERSION}]' section"; exit 1; }
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
@@ -98,7 +108,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "dist/Moodify-${VERSION}.ipa" \
+          gh release create "$TAG" "dist/Moodify-${VERSION}.ipa" \
             --title "Moodify for iOS ${VERSION}" \
             --notes-file dist/notes.md \
             --verify-tag
