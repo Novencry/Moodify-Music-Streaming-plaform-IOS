@@ -117,53 +117,12 @@ jobs:
 
       # Hand the built simulator app to the screenshots job (bundle
       # preserved with ditto so frameworks/symlinks survive the trip).
-      - name: Pack simulator app for screenshot job
-        if: success()
+      # Screenshots run on this same Mac: a second job needs a second runner,
+      # and that wait was failing whole runs. Every step here may fail
+      # without failing the build.
+      - name: Boot an iPhone simulator
+        continue-on-error: true
         run: |
-          APP=$(find ~/Library/Developer/Xcode/DerivedData -name 'MoodifyiOS.app' -path '*Debug-iphonesimulator*' | head -1)
-          echo "MoodifyiOS.app: $APP"
-          test -n "$APP"
-          ditto -c -k "$APP" "$RUNNER_TEMP/MoodifyiOS-simulator-app.zip"
-
-      - name: Upload simulator app artifact
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: MoodifyiOS-simulator-app
-          path: ${{ runner.temp }}/MoodifyiOS-simulator-app.zip
-          if-no-files-found: warn
-
-  # Boot a simulator on the cloud-Mac runner, install the app built
-  # above, skip the first-launch onboarding gate (UserDefaults key
-  # "onboardingCompleted", see Core/Settings/AppSettings.swift), and
-  # capture PNGs as the `ios-screenshots` artifact. The app's own
-  # screens past Home need UI taps, which simctl cannot do — Home is
-  # what this captures today; deeper captures need a UI-test target.
-  # Capture flakiness must never redden CI: the whole job is
-  # continue-on-error and the upload only warns on missing files.
-  screenshots:
-    name: Capture simulator screenshots
-    needs: build
-    runs-on: macos-26
-    continue-on-error: true
-    steps:
-      - name: Download simulator app
-        uses: actions/download-artifact@v4
-        with:
-          name: MoodifyiOS-simulator-app
-          path: ${{ runner.temp }}
-
-      - name: Unpack app
-        run: |
-          mkdir -p "$RUNNER_TEMP/app"
-          ditto -x -k "$RUNNER_TEMP/MoodifyiOS-simulator-app.zip" "$RUNNER_TEMP/app"
-          echo "Unpacked layout:"
-          find "$RUNNER_TEMP/app" -maxdepth 3 | head -40
-
-      - name: Pick an iPhone simulator
-        run: |
-          echo "Available simulators:"
-          xcrun simctl list devices available | grep -E 'iPhone' | head -8 || true
           UDID=$(xcrun simctl list devices available \
             | grep -E 'iPhone' \
             | grep -Eo '[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}' \
@@ -171,40 +130,20 @@ jobs:
           echo "Simulator UDID: $UDID"
           test -n "$UDID"
           echo "UDID=$UDID" >> "$GITHUB_ENV"
-
-      - name: Boot simulator
-        run: |
-          open -a Simulator || true
           xcrun simctl boot "$UDID" || true
-          # bootstatus -b can wait forever on some runner images (no -t flag
-          # exists in this simctl version) — poll for up to ~2 minutes max.
+          # bootstatus -b can wait forever on some images; cap it at ~2 minutes.
           xcrun simctl bootstatus "$UDID" -b & BGPID=$!
           for i in $(seq 1 24); do kill -0 $BGPID 2>/dev/null || break; sleep 5; done
           kill $BGPID 2>/dev/null || true
           wait $BGPID 2>/dev/null || true
 
-      - name: Install app
-        run: |
-          # ditto -c -k of a bundle puts the bundle *contents* at the zip root
-          # (no MoodifyiOS.app folder), and simctl install requires the bundle
-          # directory to be named *.app — so re-wrap if needed.
-          APP=$(find "$RUNNER_TEMP/app" -name 'MoodifyiOS.app' -type d | head -1)
-          if [ -z "$APP" ] && [ -f "$RUNNER_TEMP/app/Info.plist" ]; then
-            mkdir -p "$RUNNER_TEMP/bundle"
-            cp -R "$RUNNER_TEMP/app" "$RUNNER_TEMP/bundle/MoodifyiOS.app"
-            APP="$RUNNER_TEMP/bundle/MoodifyiOS.app"
-          fi
-          if [ -z "$APP" ]; then APP=$(dirname "$(find "$RUNNER_TEMP/app" -name Info.plist | head -1)"); fi
-          echo "Installing bundle: $APP"
-          ls -la "$APP" | head -20
-          test -n "$APP"
-          xcrun simctl install "$UDID" "$APP"
-
-      # First launch creates the app container/defaults; terminate,
-      # seed past the onboarding gate, then relaunch onto Home.
-      - name: Launch past onboarding
+      - name: Install and open past onboarding
         continue-on-error: true
         run: |
+          APP=$(find ~/Library/Developer/Xcode/DerivedData -name 'MoodifyiOS.app' -path '*Debug-iphonesimulator*' | head -1)
+          echo "Installing $APP"
+          test -n "$APP" && test -n "$UDID"
+          xcrun simctl install "$UDID" "$APP"
           xcrun simctl launch "$UDID" com.moodify.player || true
           sleep 4
           xcrun simctl terminate "$UDID" com.moodify.player || true
@@ -223,6 +162,7 @@ jobs:
 
       - name: Upload screenshots artifact
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: ios-screenshots
