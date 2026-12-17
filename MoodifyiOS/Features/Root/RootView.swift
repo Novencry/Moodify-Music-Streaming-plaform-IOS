@@ -47,12 +47,11 @@ public enum AppRoute: Hashable {
     case artistAlbums(String, String)
     case localPlaylist(String)               // DB playlist id
     case onlinePlaylist(String)              // browseId
-    case spotifyPlaylist(String)
-    case spotifyLiked
     case podcast(String)                     // browseId
     case browse(String, String)              // browseId, title
     case youTubeBrowse(id: String, title: String, params: String? = nil)
     case localSongs, downloads
+    case personalMix(String)
     case autoPlaylist(String)                // liked | downloaded
     case musicRecognition, login, together
     case historyDetail(String)
@@ -60,6 +59,7 @@ public enum AppRoute: Hashable {
 
 public struct RootView: View {
     @EnvironmentObject private var env: AppEnvironment
+    @Environment(\.openURL) private var openURL
     @State private var selectedTab: MainTab = .home
     @State private var homePath: [AppRoute] = []
     @State private var searchPath: [AppRoute] = []
@@ -170,8 +170,19 @@ public struct RootView: View {
             // Re-tapping Search while on Search opens the shell search overlay (Android).
             _ = newTab
         }
+        .task { await env.updates.checkIfDue() }
+        .alert(env.updates.prompt.map { "Moodify \($0.version) is available" } ?? "", isPresented: Binding(
+            get: { env.updates.prompt != nil },
+            set: { if !$0, let shown = env.updates.prompt { env.updates.dismiss(shown) } }
+        ), presenting: env.updates.prompt) { update in
+            Button("Get update") { openURL(update.pageURL); env.updates.dismiss(update) }
+            Button("Later", role: .cancel) { env.updates.dismiss(update) }
+        } message: { _ in
+            Text("Download the new .ipa from the release page and install it with Sideloadly over this version. Your library stays on the phone.")
+        }
         .onReceive(NotificationCenter.default.publisher(for: .moodifyPushRoute)) { note in
             if let route = note.object as? AppRoute {
+                showPlayer = false
                 currentPathBinding.wrappedValue.append(route)
             }
         }
@@ -199,7 +210,7 @@ public struct RootView: View {
     private var offlineBanner: some View {
         HStack(spacing: 6) {
             Image(systemName: "wifi.slash")
-            Text("You're offline — downloads still play")
+            Text("You're offline. Downloads still play.")
                 .font(.system(size: 13, weight: .medium))
         }
         .padding(.horizontal, 14).padding(.vertical, 8)
@@ -267,12 +278,10 @@ public struct RootDestinationView: View {
             ArtistItemsListView(artistID: id, artistName: name, kind: "albums")
         case .localPlaylist(let id):
             LocalPlaylistDetailView(playlistID: id)
+        case .personalMix(let id):
+            PersonalMixDetailView(mixID: id)
         case .onlinePlaylist(let id):
             OnlinePlaylistDetailView(browseID: id)
-        case .spotifyPlaylist(let id):
-            SpotifyPlaylistDetailView(playlistID: id)
-        case .spotifyLiked:
-            SpotifyLikedView()
         case .podcast(let id):
             PodcastDetailView(podcastID: id)
         case .browse(let id, let title):

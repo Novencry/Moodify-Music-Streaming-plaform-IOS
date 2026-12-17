@@ -65,7 +65,7 @@ public struct MusicRecognitionView: View {
                 Text(msg).font(.caption).foregroundStyle(.red)
             }
             if case .permissionDenied = env.recognition.state {
-                Text("Microphone permission denied — enable it in iOS Settings to recognize music.")
+                Text("Microphone access is off. Turn it on in iOS Settings to recognize music.")
                     .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
             Toggle("Floating recognition bubble", isOn: $floatingEnabled)
@@ -96,7 +96,7 @@ public struct MusicRecognitionView: View {
         case .listening: return "Listening…"
         case .processing: return "Processing…"
         case .matched: return "Found it!"
-        case .noMatch: return "No match — try again closer to the source"
+        case .noMatch: return "No match. Try again closer to the music."
         case .failed: return "Something went wrong"
         case .permissionDenied: return "Microphone needed"
         }
@@ -237,7 +237,7 @@ public struct TogetherView: View {
                     .foregroundStyle(env.themeState.accent)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Listen together, in sync").font(.system(size: 18, weight: .bold))
-                    Text("Host a room and share the code/link — everyone hears the same queue at the same time.")
+                    Text("Host a room and share the code or link. Everyone hears the same queue at the same time.")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
             }
@@ -578,6 +578,7 @@ public enum GitHubReleases {
             if http.statusCode == 304, let cached = UserDefaults.standard.data(forKey: "githubReleasesCache.\(cacheKey)") {
                 return (try? JSONDecoder().decode([GitHubRelease].self, from: cached)) ?? []
             }
+            guard (200..<300).contains(http.statusCode) else { throw InnerTubeError.http(http.statusCode, "GitHub") }
             if http.value(forHTTPHeaderField: "ETag") != nil {
                 UserDefaults.standard.set(http.value(forHTTPHeaderField: "ETag"), forKey: "githubReleasesETag.\(cacheKey)")
                 UserDefaults.standard.set(data, forKey: "githubReleasesCache.\(cacheKey)")

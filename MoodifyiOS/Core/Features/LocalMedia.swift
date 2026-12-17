@@ -44,7 +44,7 @@ public final class LocalMediaService: ObservableObject {
         minDurationSeconds = UserDefaults.standard.integer(forKey: "local_songs_min_duration_seconds")
     }
 
-    public static func localMusicDirectory() -> URL {
+    nonisolated public static func localMusicDirectory() -> URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let dir = base.appendingPathComponent("LocalMusic", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -56,7 +56,7 @@ public final class LocalMediaService: ObservableObject {
     @discardableResult
     public func importFiles(at urls: [URL]) async -> [MediaSong] {
         isScanning = true; scanError = nil
-        defer { isScanning = false }
+        defer { isScanning = false; library.notifyChanged() }
         var imported: [MediaSong] = []
         for url in urls {
             guard SupportedLocalAudio.isSupported(url) else { continue }
@@ -75,7 +75,7 @@ public final class LocalMediaService: ObservableObject {
     /// Scan the local music directory (rescan = re-index; prune missing files).
     public func rescan() async {
         isScanning = true; scanError = nil
-        defer { isScanning = false }
+        defer { isScanning = false; library.notifyChanged() }
         let dir = Self.localMusicDirectory()
         guard let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else { return }
         var seenIDs = Set<String>()
@@ -84,7 +84,7 @@ public final class LocalMediaService: ObservableObject {
         }
         // Prune DB rows whose files vanished
         for db in library.localSongsInLibrary() where !seenIDs.contains(db.id) {
-            if let path = db.localFilePath, !FileManager.default.fileExists(atPath: path) {
+            if let file = db.localFileURL, !FileManager.default.fileExists(atPath: file.path) {
                 library.deleteSong(id: db.id)
             }
         }

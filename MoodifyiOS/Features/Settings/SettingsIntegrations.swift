@@ -16,9 +16,6 @@ public struct IntegrationsSettingsView: View {
                 NavigationLink("Last.fm") { LastFMSettingsView().environmentObject(env) }
                 NavigationLink("ListenBrainz") { ListenBrainzSettingsView().environmentObject(env) }
             }
-            Section("Presence") {
-                NavigationLink("Discord Rich Presence") { DiscordSettingsView().environmentObject(env) }
-            }
             Section("Together") {
                 NavigationLink("Music Together") { TogetherView().environmentObject(env) }
             }
@@ -119,33 +116,6 @@ public struct LastFMSettingsView: View {
         } catch {
             message = error.localizedDescription
         }
-    }
-}
-
-// MARK: - Discord
-
-public struct DiscordSettingsView: View {
-    @EnvironmentObject private var env: AppEnvironment
-    @State private var message: String?
-
-    public var body: some View {
-        Form {
-            Section {
-                Toggle("Enable Discord Rich Presence", isOn: Binding(get: { env.settings.discordEnabled }, set: { env.settings.discordEnabled = $0 }))
-                SecureField("Discord access token", text: Binding(get: { env.settings.discordAccessToken }, set: { env.settings.discordAccessToken = $0 }))
-                Toggle("Show when paused", isOn: Binding(get: { env.settings.discordShowWhenPaused }, set: { env.settings.discordShowWhenPaused = $0 }))
-            }
-            Section {
-                if let message { Text(message).font(.footnote).foregroundStyle(.secondary) }
-                Button("Reconnect presence") {
-                    env.disconnectDiscord()
-                    env.connectDiscordIfEnabled()
-                    message = "Reconnecting"
-                }
-                .disabled(!env.discord.isEnabled)
-            }
-        }
-        .navigationTitle("Discord")
     }
 }
 
@@ -539,16 +509,43 @@ public struct DeveloperSettingsView: View {
 
 public struct UpdatesSettingsView: View {
     @EnvironmentObject private var env: AppEnvironment
+    @Environment(\.openURL) private var openURL
     @State private var releases: [GitHubRelease] = []
     @State private var isLoading = true
     @State private var errorText: String?
+    @State private var checkResult: UpdateCheckResult?
+    @State private var isChecking = false
 
     public var body: some View {
         Form {
+            Section {
+                LabeledContent("Installed version", value: UpdateChecker.currentVersion)
+                Button {
+                    isChecking = true
+                    Task { checkResult = await env.updates.check(); isChecking = false }
+                } label: {
+                    if isChecking { ProgressView() } else { Text("Check for updates") }
+                }
+                switch checkResult {
+                case .upToDate?:
+                    Text("You have the latest version.").font(.footnote).foregroundStyle(.secondary)
+                case .available(let update)?:
+                    Text("Version \(update.version) is available.").font(.footnote)
+                    Button("Open release page") { openURL(update.pageURL) }
+                case .failed(let message)?:
+                    Text(message).font(.footnote).foregroundStyle(.secondary)
+                case nil:
+                    EmptyView()
+                }
+            } footer: {
+                Text("Moodify checks once a day. To update, download the new .ipa and install it with Sideloadly over this version.")
+            }
             if isLoading {
                 Section { ProgressView().frame(maxWidth: .infinity) }
             } else if let errorText {
                 Section { Text(errorText).font(.footnote).foregroundStyle(.red) }
+            } else if releases.isEmpty {
+                Section { Text("No releases published yet.").font(.footnote).foregroundStyle(.secondary) }
             } else {
                 Section("Latest releases") {
                     ForEach(releases, id: \.tagName) { rel in
@@ -600,7 +597,7 @@ public struct AboutView: View {
                     .frame(width: 64, height: 64)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Moodify").font(.system(size: 22, weight: .bold))
-                        Text("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "3.5.0")")
+                        Text("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
                             .font(.subheadline).foregroundStyle(.secondary)
                         Text("iOS client · GPL-3.0").font(.caption).foregroundStyle(.secondary)
                     }

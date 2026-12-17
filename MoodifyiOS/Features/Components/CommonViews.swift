@@ -4,6 +4,18 @@
 import SwiftUI
 import UIKit
 
+/// An image that fills whatever frame it gets and never widens it. A bare scaledToFill
+/// AsyncImage reports the picture's own width, which pushes wide covers off screen.
+public struct FillImage: View {
+    public var url: URL?
+    public init(url: URL?) { self.url = url }
+    public var body: some View {
+        Color.black
+            .overlay { AsyncImage(url: url) { img in img.resizable().scaledToFill() } placeholder: { Color.black } }
+            .clipped()
+    }
+}
+
 public struct ArtworkImage: View {
     public var url: URL?
     public var size: CGFloat = 56
@@ -291,7 +303,6 @@ public struct SongMenuSheet: View {
     @State private var showAddToPlaylist = false
     @State private var showSleepTimer = false
     @State private var showTempo = false
-    @State private var showEQ = false
     @State private var showShareInfo = false
 
     public init(song: MediaSong) { self.song = song }
@@ -325,8 +336,7 @@ public struct SongMenuSheet: View {
                     Button { downloadToggle() } label: { menuRow(isDownloaded ? "Remove download" : "Download", icon: isDownloaded ? "trash" : "arrow.down.circle") }
                     if env.audio.currentSong?.id == song.id {
                         Button { showSleepTimer = true } label: { menuRow("Sleep timer", icon: "moon.zzz") }
-                        Button { showTempo = true } label: { menuRow("Tempo & pitch", icon: "metronome") }
-                        Button { showEQ = true } label: { menuRow("Equalizer", icon: "slider.horizontal.3") }
+                        Button { showTempo = true } label: { menuRow("Playback speed", icon: "metronome") }
                     }
                 }
                 Section {
@@ -357,7 +367,6 @@ public struct SongMenuSheet: View {
             .sheet(isPresented: $showAddToPlaylist) { AddToPlaylistSheet(song: song).environmentObject(env) }
             .sheet(isPresented: $showSleepTimer) { SleepTimerSheet().environmentObject(env) }
             .sheet(isPresented: $showTempo) { TempoPitchSheet().environmentObject(env) }
-            .sheet(isPresented: $showEQ) { EqualizerSheet().environmentObject(env) }
             .navigationDestination(for: AppRoute.self) { route in
                 RootDestinationView(route: route)
             }
@@ -370,7 +379,7 @@ public struct SongMenuSheet: View {
     private var youtubeLink: String {
         song.source == .youtube ? "https://music.youtube.com/watch?v=\(song.id)" : song.directStreamURL?.absoluteString ?? song.id
     }
-    private var shareText: String { "\(song.title) — \(song.artistNamesJoined)\n\(youtubeLink)" }
+    private var shareText: String { "\(song.title) by \(song.artistNamesJoined)\n\(youtubeLink)" }
 
     private func menuRow(_ title: String, icon: String) -> some View {
         Label(title, systemImage: icon)
@@ -531,23 +540,23 @@ public struct TempoPitchSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("Tempo \(String(format: "%.2f×", rate))")
+                    Text("Speed \(String(format: "%.2fx", rate))")
                     Slider(value: $rate, in: 0.25...2.0, step: 0.01) { editing in
                         if !editing { env.audio.playbackRate = rate }
                     }
                     HStack {
-                        Button("0.5×") { rate = 0.5; env.audio.playbackRate = rate }
-                        Button("1.0×") { rate = 1.0; env.audio.playbackRate = rate }
-                        Button("1.5×") { rate = 1.5; env.audio.playbackRate = rate }
-                        Button("2.0×") { rate = 2.0; env.audio.playbackRate = rate }
+                        Button("0.5x") { rate = 0.5; env.audio.playbackRate = rate }
+                        Button("1.0x") { rate = 1.0; env.audio.playbackRate = rate }
+                        Button("1.5x") { rate = 1.5; env.audio.playbackRate = rate }
+                        Button("2.0x") { rate = 2.0; env.audio.playbackRate = rate }
                     }
                     .buttonStyle(.bordered)
                 }
-                Section("Note") {
-                    Text("Android uses Sonic time-stretching (pitch preserved). iOS AVPlayer rate changes speed and pitch together — independent pitch needs an AVAudioUnitTimePitch engine graph (see PORTING_MAP).").font(.footnote).foregroundStyle(.secondary)
+                Section {
+                    Text("Pitch stays the same at any speed.").font(.footnote).foregroundStyle(.secondary)
                 }
             }
-            .navigationTitle("Tempo & pitch")
+            .navigationTitle("Playback speed")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .onAppear { rate = env.audio.playbackRate }
         }
@@ -555,133 +564,3 @@ public struct TempoPitchSheet: View {
     }
 }
 
-/// Equalizer profiles (Android EqualizerModels): 5-band model persisted as
-/// JSON. On iOS the audible DSP stage is AVAudioUnitEQ in a future engine
-/// graph; values are stored and applied to local-file playback path when
-/// available (see PORTING_MAP).
-public struct EqSettingsModel: Codable {
-    public var enabled: Bool = false
-    public var bandLevelsMb: [Int] = [0, 0, 0, 0, 0] // 5 bands, millibels
-    public var outputGainEnabled: Bool = false
-    public var outputGainMb: Int = 0
-    public var bassBoostEnabled: Bool = false
-    public var bassBoostStrength: Int = 0
-    public var virtualizerEnabled: Bool = false   // "spatial audio" on Android
-    public var virtualizerStrength: Int = 0
-    public var autoHeadroomEnabled: Bool = false
-    public var selectedProfileId: String?
-}
-
-public struct EqProfile: Codable, Identifiable {
-    public var id: String = UUID().uuidString
-    public var name: String
-    public var settings: EqSettingsModel
-}
-
-public enum EqualizerStore {
-    public static func load() -> EqSettingsModel {
-        guard let d = UserDefaults.standard.data(forKey: "equalizerSettingsJson"),
-              let m = try? JSONDecoder().decode(EqSettingsModel.self, from: d) else { return EqSettingsModel() }
-        return m
-    }
-    public static func save(_ m: EqSettingsModel) {
-        if let d = try? JSONEncoder().encode(m) { UserDefaults.standard.set(d, forKey: "equalizerSettingsJson") }
-    }
-    public static func profiles() -> [EqProfile] {
-        guard let d = UserDefaults.standard.data(forKey: "equalizerCustomProfilesJson"),
-              let p = try? JSONDecoder().decode([EqProfile].self, from: d) else { return [] }
-        return p
-    }
-    public static func saveProfiles(_ p: [EqProfile]) {
-        if let d = try? JSONEncoder().encode(p) { UserDefaults.standard.set(d, forKey: "equalizerCustomProfilesJson") }
-    }
-}
-
-public struct EqualizerSheet: View {
-    @EnvironmentObject private var env: AppEnvironment
-    @Environment(\.dismiss) private var dismiss
-    @State private var settings = EqualizerStore.load()
-    @State private var profiles = EqualizerStore.profiles()
-    @State private var newProfileName = ""
-
-    private let bandLabels = ["60 Hz", "250 Hz", "1 kHz", "4 kHz", "10 kHz"]
-    private let presets: [(String, [Int])] = [
-        ("Flat", [0, 0, 0, 0, 0]),
-        ("Bass boost", [600, 400, 0, -100, -200]),
-        ("Treble", [-200, -100, 0, 300, 600]),
-        ("Vocal", [-200, 200, 500, 300, 0]),
-        ("Pop", [-100, 200, 300, 200, 400]),
-        ("Rock", [500, 300, -100, 300, 500]),
-    ]
-
-    public var body: some View {
-        NavigationStack {
-            Form {
-                Toggle("Enable equalizer", isOn: $settings.enabled)
-                if settings.enabled {
-                    Section("Bands") {
-                        ForEach(0..<5, id: \.self) { i in
-                            VStack(alignment: .leading) {
-                                HStack {
-                                    Text(bandLabels[i]).font(.subheadline)
-                                    Spacer()
-                                    Text("\(settings.bandLevelsMb[i] / 100) dB").font(.caption).foregroundStyle(.secondary)
-                                }
-                                Slider(value: Binding(
-                                    get: { Double(settings.bandLevelsMb[i]) },
-                                    set: { settings.bandLevelsMb[i] = Int($0) }
-                                ), in: -1200...1200, step: 100)
-                            }
-                        }
-                    }
-                    Section("Presets") {
-                        ForEach(Array(presets.enumerated()), id: \.offset) { _, preset in
-                            let (name, levels) = preset
-                            Button(name) { settings.bandLevelsMb = levels }
-                        }
-                    }
-                    Section {
-                        Toggle("Bass boost", isOn: $settings.bassBoostEnabled)
-                        if settings.bassBoostEnabled {
-                            Stepper("Strength: \(settings.bassBoostStrength)", value: $settings.bassBoostStrength, in: 0...1000, step: 50)
-                        }
-                        Toggle("Spatial audio (virtualizer)", isOn: $settings.virtualizerEnabled)
-                        if settings.virtualizerEnabled {
-                            Stepper("Strength: \(settings.virtualizerStrength)", value: $settings.virtualizerStrength, in: 0...1000, step: 50)
-                        }
-                        Toggle("Output gain", isOn: $settings.outputGainEnabled)
-                        Toggle("Auto headroom", isOn: $settings.autoHeadroomEnabled)
-                    }
-                    Section("Custom profiles") {
-                        ForEach(profiles) { p in
-                            Button(p.name) {
-                                settings = p.settings
-                                settings.selectedProfileId = p.id
-                            }
-                        }
-                        HStack {
-                            TextField("Profile name", text: $newProfileName)
-                            Button("Save") {
-                                guard !newProfileName.isEmpty else { return }
-                                profiles.append(EqProfile(name: newProfileName, settings: settings))
-                                EqualizerStore.saveProfiles(profiles)
-                                newProfileName = ""
-                            }
-                            .disabled(newProfileName.isEmpty)
-                        }
-                    }
-                    Section {
-                        Text("DSP runs in the portable engine graph roadmap — profiles are saved exactly like Android; see PORTING_MAP for the AVAudioUnitEQ status.").font(.footnote).foregroundStyle(.secondary)
-                    }
-                }
-            }
-            .navigationTitle("Equalizer")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { EqualizerStore.save(settings); dismiss() }
-                }
-            }
-        }
-    }
-}

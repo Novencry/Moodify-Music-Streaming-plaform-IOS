@@ -593,11 +593,12 @@ public enum AppAttestation {
 // MARK: - Keychain (secret module settings)
 
 public final class KeychainStore: @unchecked Sendable {
-    public init() {}
+    private let service: String
+    public init(service: String = "com.moodify.player.modules") { self.service = service }
     public func set(_ value: String, key: String) {
         let data = Data(value.utf8)
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
-                                    kSecAttrService as String: "com.moodify.player.modules",
+                                    kSecAttrService as String: service,
                                     kSecAttrAccount as String: key]
         SecItemDelete(query as CFDictionary)
         var add = query; add[kSecValueData as String] = data
@@ -605,7 +606,7 @@ public final class KeychainStore: @unchecked Sendable {
     }
     public func get(key: String) -> String? {
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
-                                    kSecAttrService as String: "com.moodify.player.modules",
+                                    kSecAttrService as String: service,
                                     kSecAttrAccount as String: key,
                                     kSecReturnData as String: true,
                                     kSecMatchLimit as String: kSecMatchLimitOne]
@@ -616,7 +617,7 @@ public final class KeychainStore: @unchecked Sendable {
     }
     public func delete(key: String) {
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
-                                    kSecAttrService as String: "com.moodify.player.modules",
+                                    kSecAttrService as String: service,
                                     kSecAttrAccount as String: key]
         SecItemDelete(query as CFDictionary)
     }

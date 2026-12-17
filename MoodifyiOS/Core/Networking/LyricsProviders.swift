@@ -197,7 +197,7 @@ public final class LyricsService {
 
     private func getData(_ url: URL, headers: [String: String] = [:]) async throws -> Data {
         var req = URLRequest(url: url)
-        req.setValue("Moodify-iOS/3.5.0", forHTTPHeaderField: "User-Agent")
+        req.setValue("Moodify-iOS/\(UpdateChecker.currentVersion)", forHTTPHeaderField: "User-Agent")
         for (k, v) in headers { req.setValue(v, forHTTPHeaderField: k) }
         let (data, resp) = try await URLSession.shared.data(for: req)
         let code = (resp as? HTTPURLResponse)?.statusCode ?? -1
@@ -231,8 +231,7 @@ public final class LyricsService {
     }
 
     private func betterLyrics(title: String, artist: String, song: MediaSong) async throws -> LyricsResult? {
-        // https://lyrics-api.boidu.dev — TTML (word-level) by query params
-        let urlStr = "https://lyrics-api.boidu.dev/?track=\(q(title))&artist=\(q(artist))"
+        let urlStr = "https://lyrics-api.boidu.dev/getLyrics?s=\(q(title))&a=\(q(artist))"
         guard let url = URL(string: urlStr) else { return nil }
         let data = try await getData(url)
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
@@ -394,7 +393,13 @@ public final class LyricsService {
                 let ins = inner as NSString
                 let wBegin = parseTTMLTime(ins.substring(with: sm.range(at: 1)))
                 let wEnd = parseTTMLTime(ins.substring(with: sm.range(at: 2)))
-                let wText = ins.substring(with: sm.range(at: 3))
+                var wText = ins.substring(with: sm.range(at: 3))
+                // Syllables of one word sit side by side; only real whitespace after a span separates words.
+                let after = sm.range.location + sm.range.length
+                if after < ins.length, let next = Unicode.Scalar(ins.character(at: after)),
+                   CharacterSet.whitespacesAndNewlines.contains(next) {
+                    wText += " "
+                }
                 words.append(TimedWord(startSec: wBegin, endSec: wEnd, text: wText))
             }
             lines.append(LyricLine(startSec: parseTTMLTime(beginStr),

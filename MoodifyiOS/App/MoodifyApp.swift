@@ -4,10 +4,12 @@
 import SwiftUI
 import UIKit
 import BackgroundTasks
+import UserNotifications
 
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = ReleaseNotificationDelegate.shared
         // Background scheduled-backup task registration (Android WorkManager parity, 02:00 anchor approximated by BGProcessingTask)
         BGTaskScheduler.shared.register(forTaskWithIdentifier: "com.moodify.player.scheduled-backup", using: nil) { task in
             guard let task = task as? BGProcessingTask else { task.setTaskCompleted(success: false); return }
@@ -32,6 +34,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         request.requiresNetworkConnectivity = false
         request.requiresExternalPower = false
         try? BGTaskScheduler.shared.submit(request)
+    }
+
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
+                     completionHandler: @escaping () -> Void) {
+        DownloadDelegate.shared.backgroundEventsCompletion = completionHandler
     }
 
     func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
@@ -71,18 +78,14 @@ struct MoodifyApp: App {
                 .environmentObject(env.audio)
                 .environmentObject(env.themeState)
                 .environmentObject(env.dj)
-                .environmentObject(env.rss)
                 .environmentObject(env.modules)
                 .environmentObject(env.recognition)
-                .environmentObject(env.spotify)
-                .environmentObject(env.discord)
                 .environmentObject(env.together)
                 .environmentObject(env.scrobbling)
                 .tint(env.themeState.accent)
                 .modelContainer(env.library.container)
                 .onOpenURL { url in env.handleOpenURL(url) }
                 .task {
-                    env.connectDiscordIfEnabled()
                     env.themeState.update(settings: env.settings, artwork: nil)
                 }
         }

@@ -206,11 +206,7 @@ public struct PlayerView: View {
                 Color(uiColor: .systemBackground)
                     .overlay(LinearGradient(colors: [env.themeState.accent.opacity(0.25), .clear], startPoint: .top, endPoint: .bottom))
             case .blur, .blurGradient:
-                AsyncImage(url: song.thumbnailURL) { img in
-                    img.resizable().scaledToFill()
-                } placeholder: { Color.black }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .clipped()
+                FillImage(url: song.thumbnailURL)
                 .blur(radius: env.settings.disableBlur ? 0 : env.settings.blurRadius)
                 .scaleEffect(1.15)
                 .overlay(LinearGradient(colors: [Color.black.opacity(0.45), Color.black.opacity(0.75)],
@@ -255,8 +251,7 @@ public struct PlayerView: View {
                 .blur(radius: 24)
                 .overlay(Color.black.opacity(0.5))
         } else {
-            AsyncImage(url: song.thumbnailURL) { img in img.resizable().scaledToFill() } placeholder: { Color.black }
-                .frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
+            FillImage(url: song.thumbnailURL)
                 .blur(radius: 36).scaleEffect(1.15)
                 .overlay(Color.black.opacity(0.55))
         }
@@ -379,7 +374,7 @@ public struct PlayerView: View {
         env.library.setLiked(songID: song.id, liked: !isLiked(song), media: song)
     }
     private func shareSong(_ song: MediaSong) {
-        let text = "\(song.title) — \(song.artistNamesJoined)\nhttps://music.youtube.com/watch?v=\(song.id)"
+        let text = "\(song.title) by \(song.artistNamesJoined)\nhttps://music.youtube.com/watch?v=\(song.id)"
         let av = UIActivityViewController(activityItems: [text], applicationActivities: nil)
         if let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
            let root = scene.windows.first(where: { $0.isKeyWindow })?.rootViewController {
@@ -398,7 +393,7 @@ public struct PlayerView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(next == nil ? "Queue" : "Up next")
                     .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
-                Text(next.map { "\($0.title) — \($0.artistNamesJoined)" } ?? env.audio.queueTitle ?? "End of queue")
+                Text(next.map { "\($0.title), \($0.artistNamesJoined)" } ?? env.audio.queueTitle ?? "End of queue")
                     .font(.system(size: 14, weight: .medium)).foregroundStyle(.white).lineLimit(1)
             }
             Spacer()
@@ -470,10 +465,6 @@ public struct PlayerView: View {
                             .padding(.horizontal, 28)
                             .padding(.top, 8)
                         VStack(spacing: 14) {
-                            if let playingFrom = env.audio.queueTitle, !playingFrom.isEmpty {
-                                Text("Playing from \(playingFrom)")
-                                    .font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
-                            }
                             titleRow(song: env.audio.currentSong!)
                             seekBar()
                             transportRow()
@@ -541,7 +532,7 @@ public struct PlayerView: View {
         Button { env.audio.stopSleepTimer() } label: {
             HStack(spacing: 6) {
                 Image(systemName: "moon.zzz.fill")
-                Text("\(formatClock(env.audio.sleepTimerRemainingSec)) — tap to cancel")
+                Text("\(formatClock(env.audio.sleepTimerRemainingSec)) left, tap to cancel")
             }
             .font(.system(size: 13, weight: .medium))
             .padding(.horizontal, 12).padding(.vertical, 6)
@@ -613,8 +604,7 @@ public struct PlayerView: View {
         let song = env.audio.currentSong!
         ZStack {
             Color.black.ignoresSafeArea()
-            AsyncImage(url: song.thumbnailURL) { img in img.resizable().scaledToFill() } placeholder: { Color.black }
-                .frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
+            FillImage(url: song.thumbnailURL)
                 .blur(radius: 60).scaleEffect(1.3).opacity(0.8)
                 .rotationEffect(.degrees(-4))
             VStack(spacing: 0) {
@@ -663,8 +653,7 @@ public struct PlayerView: View {
         let song = env.audio.currentSong!
         ZStack {
             Color.black.ignoresSafeArea()
-            AsyncImage(url: song.thumbnailURL) { img in img.resizable().scaledToFill() } placeholder: { Color.black }
-                .frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
+            FillImage(url: song.thumbnailURL)
                 .blur(radius: 48).scaleEffect(1.16).opacity(0.66)
                 .overlay(Color.black.opacity(0.52))
             ScrollView {
@@ -735,7 +724,7 @@ public struct CanvasArtworkView: View {
     public var body: some View {
         Group {
             if let canvasURL {
-                Text("Canvas artwork available — tap to preview")
+                Text("Canvas artwork available, tap to preview")
                     .font(.caption).foregroundStyle(.white.opacity(0.8))
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background(Color.black.opacity(0.4), in: Capsule())

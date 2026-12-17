@@ -1,18 +1,91 @@
 # Moodify for iOS
 
 Native SwiftUI client for Moodify: YouTube Music streaming, a local library,
-synced lyrics, downloads and DJ sessions. Version 3.5.0 (build 30500),
+synced lyrics, downloads and DJ sessions. Version 3.6.1 (build 30601),
 iOS 17 or later.
 
-This `azu` branch holds the UI rework from 2026-12-13. Every screen below was
-captured in the iOS 27.2 simulator (iPhone 18 Pro) after the changes in the
-changelog.
+Every screen below was captured in the iOS 27.2 simulator (iPhone 18 Pro)
+after the changes in the changelog.
 
 **Contents**
+- [Install](#install)
 - [Screenshots](#screenshots)
 - [Changelog](#changelog)
 - [Build](#build)
 - [License](#license)
+
+## Install
+
+Moodify for iOS is not on the App Store. It ships as an unsigned `.ipa` file
+that you install yourself with [Sideloadly](https://sideloadly.io), which signs
+it with your own Apple ID.
+
+### What you need
+
+- An iPhone or iPad on iOS 17 or later.
+- A Mac or Windows PC with [Sideloadly](https://sideloadly.io) installed. On
+  Windows, also install iTunes and iCloud from Apple's website (not the
+  Microsoft Store versions), because Sideloadly uses their device drivers.
+- An Apple ID. A free one works; a paid developer account removes the
+  7-day limit described below. A secondary Apple ID is fine.
+- A USB cable for the first install.
+
+### First install
+
+1. Download `Moodify-<version>.ipa` from the
+   [latest release](https://github.com/Novencry/Moodify-Music-Streaming-plaform-IOS/releases/latest).
+2. Connect the iPhone to the computer with the cable, unlock it, and tap
+   **Trust** if it asks whether to trust this computer.
+3. Open Sideloadly. Check that your iPhone is selected in the **iDevice**
+   list.
+4. Drag the `.ipa` onto the Sideloadly window (or click the IPA icon and pick
+   the file).
+5. Type your Apple ID email in the **Apple account** field and click
+   **Start**. Enter your Apple ID password, and the two-factor code if asked.
+   Sideloadly sends these only to Apple to create the signing certificate.
+6. Wait for **Done.** in the Sideloadly log. Moodify now appears on the
+   iPhone home screen.
+7. On the iPhone, open **Settings > General > VPN & Device Management**, tap
+   your Apple ID under Developer App, and tap **Trust**.
+8. If iOS shows "Developer Mode required", open **Settings > Privacy &
+   Security > Developer Mode**, turn it on, and restart the iPhone when asked.
+9. Open Moodify. You can sign in to YouTube Music from the onboarding screens
+   or later from Settings.
+
+### Keeping it working (free Apple ID)
+
+Apps signed with a free Apple ID stop opening after **7 days**. To refresh
+before then, either:
+
+- connect the iPhone and install the same `.ipa` again with Sideloadly, or
+- in Sideloadly, turn on **Auto Refresh** (in the advanced options) and keep
+  the computer on with Sideloadly running and the iPhone on the same Wi-Fi.
+
+A free Apple ID can also only have 3 sideloaded apps installed at a time.
+
+Your library, playlists, downloads and settings stay on the phone when you
+refresh or update, as long as you use the same Apple ID.
+
+### Updating
+
+Moodify checks GitHub once a day and shows "Moodify X is available" when a
+new release is out. You can also check in **Settings > Updates**. To update,
+download the new `.ipa` from the release page and install it with Sideloadly
+over the current app, with the same Apple ID, exactly as in the first install.
+Do not delete the old app first, or your library is lost.
+
+### Common problems
+
+| Message | Fix |
+|---|---|
+| "Untrusted Developer" when opening the app | Settings > General > VPN & Device Management, trust your Apple ID (step 7). |
+| "Developer Mode required" | Settings > Privacy & Security > Developer Mode, turn it on, restart (step 8). |
+| App opens and closes right away after a week | The 7-day signature expired. Install the `.ipa` again with Sideloadly. |
+| Sideloadly: "maximum number of apps" | A free Apple ID allows 3 sideloaded apps. Delete one, or use another Apple ID. |
+| Sideloadly does not see the iPhone (Windows) | Install iTunes and iCloud from apple.com, reconnect the cable, and tap Trust on the iPhone. |
+
+Other sideloading tools such as AltStore or SideStore can install the same
+`.ipa`.
 
 ## Screenshots
 
@@ -50,12 +123,91 @@ changelog.
 
 The same notes live in [`CHANGELOG.md`](CHANGELOG.md).
 
-### [Unreleased]
-
-Work from 2026-12-13, tested in the iOS 27.2 simulator (iPhone 18 Pro).
-Not released.
+### [3.6.1] - 2026-12-16
 
 #### Fixed
+- In 3.6.0, empty API key fields were built into the app as two quote
+  marks, so the app treated the Last.fm key, AI key and Together token as
+  set. The app now ignores surrounding quotes, and the release build writes
+  empty values. Web addresses in build settings are no longer cut off at
+  "//".
+
+### [3.6.0] - 2026-12-16
+
+Unsigned `.ipa` for sideloading with Sideloadly. Tested in the iOS 27.2
+simulator (iPhone 18 Pro); not yet tested on a physical iPhone.
+
+#### Added
+- **Update check** for sideloaded installs. Once a day the app asks GitHub
+  Releases for a newer version and offers it once ("Get update" opens the
+  release page). Settings > Updates shows the installed version and a "Check
+  for updates" button. An iPhone app installed with Sideloadly cannot replace
+  itself, so the update is still installed with Sideloadly.
+- **Made for You** on Home: Discover Weekly, Daily Mix and a Daylist named
+  for the time of day, ported from the desktop app's mix builders. They are
+  built from your history, likes and playlists plus YouTube Music radio,
+  refresh weekly, daily and per time block, and fall back to Quick Picks on
+  a new install.
+- **Release Radar** on Home: recent albums and singles from artists you
+  follow or play most, with a local notification for new ones when
+  notifications are already allowed.
+- **Playlist import** from the Library "+" menu: a Spotify playlist link (no
+  Spotify account needed), a Moodify share link or `moodify://playlist/`
+  link from the desktop app, or a `.m3u`, `.m3u8` or `.moodify-playlist.json`
+  file. Each song is matched to YouTube Music by title, artist and length,
+  with progress, Cancel and an "Imported N of M songs" summary.
+- Following an artist is saved on the phone, shows them in Library and feeds
+  Release Radar. When signed in, likes and follows also reach your YouTube
+  Music account.
+
+#### Fixed
+- **Downloads ran at playback speed** (about 107 seconds for one song)
+  because YouTube slows plain full-file requests. Downloads now ask for a
+  byte range and finish in a second or two.
+- A download that finished while the app was closed was dropped. Each
+  download now records its song and file name, so iOS can hand it over after
+  a relaunch. A server error page is no longer saved as a song, and failures
+  show on the Downloaded page.
+- Imported audio files did not appear in Local files until the app was
+  reopened, and a rescan after reinstalling the app would have deleted them.
+- Word-by-word lyrics split words into syllables ("real i zed") and long
+  lines ran off the left edge. Wide cover art could push the lyrics, player
+  and playlist backgrounds off screen; all of them now use one bounded image
+  view.
+- Spotify imports keep the playlist cover. Playlists without a cover show
+  their first song's artwork in Library and on Home.
+- The player showed "Playing from" twice, and several screens still used
+  em dashes.
+- **Radio and "Up next" were always empty.** The YouTube Music response
+  walker skipped dictionaries stored in lists, so Start radio, the endless
+  queue, album headers and YouTube's own lyrics found nothing. Radio now
+  returns 50 songs for a test track instead of 0.
+- Album pages showed a generic "Album" with no artwork or artist.
+- Opening an album saved its songs and artists into the Library, and
+  importing a playlist filled Library with every artist in it. Library now
+  lists albums of liked songs and artists you follow or like songs by.
+- A network blip benched a YouTube client for 10 minutes, and an unplayable
+  video was reported as a bot check.
+- Make a playlist could queue an unrelated first search result when nothing
+  matched.
+- Playback speed changed pitch too; pitch now stays the same.
+- "Go to artist" in the queue did nothing.
+- A wide cover image pushed playlist headers off center.
+- The scheduled backup was never allowed to run (missing background task
+  registration), and finished background downloads could be dropped after
+  the app was relaunched.
+- The sign-in cookie is stored in the Keychain instead of plain settings.
+- **YouTube songs could not play.** Stream selection picked the bitrate
+  closest to the quality setting without checking the format, so every
+  setting chose WebM/Opus, which AVPlayer cannot open. Only AAC in MP4 is
+  now eligible, with muxed MP4 as a fallback. Downloads used the same
+  choice and now save playable `.m4a` files.
+- A stream that failed to open left the player stuck. Track load failures
+  are now observed, so the error shows and "Auto-skip on error" moves on.
+- Imported local songs lost their file location when reloaded from the
+  library, so they were sent to YouTube and failed.
+- BetterLyrics never returned lyrics because the app called the service's
+  index page instead of `/getLyrics`.
 - **YouTube Music content was always empty.** The response walker never
   passed list items to the item parser, so Home, Search, Explore and New
   Releases showed nothing. All four now load real content.
@@ -152,6 +304,15 @@ Not released.
 - The Deezer, Catalogs and RSS Podcasts pages, the settings that only fed
   them (Jamendo client ID, RSS auto-download, Together bearer token) and the
   RSS podcasts storage row. "Moodify" settings is now "DJ".
+- The Equalizer (its bands never reached the audio), the unreachable Live
+  radio, Jamendo, Deezer and iTunes catalog code, the RSS podcast service,
+  the old Spotify sign-in screens, and settings nothing read (skip silence,
+  haptics, seek slider style, default sleep timer, hide explicit, hide
+  videos, DNS over HTTPS, Jamendo ID).
+- Discord Rich Presence that signed in with a pasted Discord account token.
+  It broke Discord's rules on automating personal accounts and sent cover
+  art Discord rejects. Presence will return through Discord's official
+  Social SDK.
 
 ## Build
 

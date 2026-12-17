@@ -56,8 +56,7 @@ public struct LyricsView: View {
         ZStack {
             Color.black.ignoresSafeArea()
             if let url = env.audio.currentSong?.thumbnailURL {
-                AsyncImage(url: url) { img in img.resizable().scaledToFill() } placeholder: { Color.black }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
+                FillImage(url: url)
                     .blur(radius: 40).scaleEffect(1.2).opacity(0.55)
                     .ignoresSafeArea()
             }
@@ -197,15 +196,28 @@ public struct LyricsView: View {
     }
 
     private func karaokeText(_ line: LyricLine, position: Double, isActive: Bool, isBg: Bool) -> some View {
-        HStack(spacing: 0) {
-            ForEach(Array(line.words.enumerated()), id: \.offset) { _, word in
-                let done = position >= word.endSec
-                let singing = position >= word.startSec && position < word.endSec
-                Text(word.text + (word.text.hasSuffix(" ") ? "" : " "))
-                    .font(.system(size: isBg ? 16 : 21, weight: singing ? .bold : .semibold, design: .rounded))
-                    .foregroundStyle(done || singing ? Color.white : Color.white.opacity(0.55))
-                    .shadow(color: singing ? env.themeState.accent.opacity(0.7) : .clear, radius: singing ? 10 : 0)
+        let sung = Color.white
+        let waiting = Color.white.opacity(isBg ? 0.45 : 0.55)
+        return Self.spacedWords(line).reduce(Text("")) { text, word in
+            text + Text(word.text).foregroundColor(position >= word.startSec ? sung : waiting)
+        }
+        .font(.system(size: isBg ? 16 : 21, weight: isActive ? .bold : .semibold, design: .rounded))
+        .shadow(color: isActive ? env.themeState.accent.opacity(0.65) : .clear, radius: isActive ? 14 : 0)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Re-derives the spaces between timed pieces from the line text, so syllables of one
+    /// word stay joined and older cached lyrics without space markers still read correctly.
+    static func spacedWords(_ line: LyricLine) -> [TimedWord] {
+        var rest = Substring(line.text)
+        return line.words.map { word in
+            var piece = word
+            let bare = word.text.trimmingCharacters(in: .whitespaces)
+            if let range = rest.range(of: bare) {
+                rest = rest[range.upperBound...]
+                piece.text = bare + (rest.first?.isWhitespace == true ? " " : "")
             }
+            return piece
         }
     }
 

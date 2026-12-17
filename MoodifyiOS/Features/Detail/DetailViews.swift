@@ -22,8 +22,9 @@ public struct ImmersiveHeader: View {
     public var body: some View {
         ZStack {
             if let url = artworkURL, !env.settings.disableBlur {
-                AsyncImage(url: url) { img in img.resizable().scaledToFill() } placeholder: { Color.clear }
-                    .frame(height: 320).clipped()
+                FillImage(url: url)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 320)
                     .blur(radius: CGFloat(env.settings.backdropBlurAmount))
                     .opacity(0.65)
                     .overlay(LinearGradient(colors: [.clear, Color(uiColor: .systemBackground)], startPoint: .center, endPoint: .bottom))
@@ -185,7 +186,6 @@ public struct AlbumDetailView: View {
             await MainActor.run {
                 album = res.album
                 songs = res.songs
-                for s in res.songs { _ = env.library.upsertSong(s) }
                 isLoading = false
             }
             if let continuation = res.continuation {
@@ -346,8 +346,10 @@ public struct ArtistDetailView: View {
 
     private func toggleSubscribe() {
         subscribed.toggle()
-        if subscribed, artistID.hasPrefix("UC") {
-            Task { try? await env.innerTube.subscribe(artistID, true) }
+        env.library.setFollowing(ArtistRef(id: artistID, name: artist?.name ?? artistName, thumbnailURL: artist?.thumbnailURL), following: subscribed)
+        if env.settings.isLoggedIn, artistID.hasPrefix("UC") {
+            let follow = subscribed
+            Task { try? await env.innerTube.subscribe(artistID, follow) }
         }
     }
 
@@ -357,6 +359,7 @@ public struct ArtistDetailView: View {
             let (a, page) = try await env.innerTube.artist(browseId: artistID)
             await MainActor.run {
                 artist = a
+                subscribed = env.library.isFollowing(artistID: artistID)
                 sections = env.innerTube.artistSections(page)
                 isLoading = false
             }
@@ -437,7 +440,7 @@ public struct LocalPlaylistDetailView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 8) {
                 if let pl = playlist {
-                    ImmersiveHeader(artworkURL: songs.first?.thumbnailURL, title: pl.title,
+                    ImmersiveHeader(artworkURL: pl.thumbnailURLString.flatMap(URL.init(string:)) ?? songs.first?.thumbnailURL, title: pl.title,
                                     subtitle: "\(songs.count) songs")
                     PlaybackActionRow(songs: songs, title: pl.title) {
                         env.downloads.enqueueAll(songs)
@@ -657,83 +660,6 @@ public struct OnlinePlaylistDetailView: View {
                 continuation = res.continuation
             }
         }
-    }
-}
-
-// MARK: - Spotify playlist / liked
-
-public struct SpotifyPlaylistDetailView: View {
-    public var playlistID: String
-    @EnvironmentObject private var env: AppEnvironment
-    @State private var songs: [MediaSong] = []
-    @State private var resolved: [MediaSong] = []
-    @State private var isLoading = true
-    @State private var isResolving = false
-
-    public init(playlistID: String) { self.playlistID = playlistID }
-
-    public var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 8) {
-                ImmersiveHeader(artworkURL: songs.first?.thumbnailURL, title: "Spotify playlist",
-                                subtitle: "\(songs.count) tracks", badge: "SPOTIFY")
-                PlaybackActionRow(songs: resolved.isEmpty ? songs : resolved, title: "Spotify playlist") {
-                    env.downloads.enqueueAll(resolved.isEmpty ? songs : resolved)
-                }
-                .padding(.top, 8)
-                if isResolving {
-                    HStack { ProgressView(); Text("Resolving to YouTube Music…").font(.subheadline) }
-                        .padding(.horizontal, 16)
-                }
-                if isLoading {
-                    ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
-                } else {
-                    ForEach(Array(songs.enumerated()), id: \.element.id) { idx, song in
-                        SongRow(song: song, isCurrent: env.audio.currentSong?.id == song.id, isPlaying: env.audio.isPlaying) {
-                            Task { await playFrom(idx: idx) }
-                        } onMenu: { env.songMenuRequest = song }
-                        .padding(.horizontal, 16)
-                    }
-                }
-            }
-            .padding(.bottom, 120)
-        }
-        .navigationTitle("Spotify playlist")
-        .task { await load() }
-    }
-
-    private func load() async {
-        songs = (try? await env.spotify.playlistSongs(id: playlistID)) ?? []
-        isLoading = false
-        isResolving = true
-        resolved = (try? await env.spotify.resolvePlaylist(id: playlistID)) ?? songs
-        isResolving = false
-    }
-    private func playFrom(idx: Int) async {
-        let queue = resolved.isEmpty ? songs : resolved
-        await env.audio.playQueue(songs: queue, startIndex: min(idx, max(0, queue.count - 1)), title: "Spotify playlist")
-    }
-}
-
-public struct SpotifyLikedView: View {
-    @EnvironmentObject private var env: AppEnvironment
-    @State private var songs: [MediaSong] = []
-    public var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 8) {
-                ImmersiveHeader(artworkURL: songs.first?.thumbnailURL, title: "Liked Songs (Spotify)",
-                                subtitle: "\(songs.count) songs", badge: "SPOTIFY")
-                PlaybackActionRow(songs: songs, title: "Spotify Liked")
-                ForEach(Array(songs.enumerated()), id: \.element.id) { idx, song in
-                    SongRow(song: song) {
-                        Task { await env.audio.playQueue(songs: songs, startIndex: idx, title: "Spotify Liked") }
-                    } onMenu: { env.songMenuRequest = song }
-                    .padding(.horizontal, 16)
-                }
-            }
-            .padding(.bottom, 120)
-        }
-        .task { songs = (try? await env.spotify.likedSongs()) ?? [] }
     }
 }
 
@@ -1210,14 +1136,19 @@ public struct AutoPlaylistView: View {
 public struct DownloadsView: View {
     @EnvironmentObject private var env: AppEnvironment
     @State private var showClearConfirm = false
+    @State private var downloadError: String?
 
     public var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 8) {
                 let songs = env.library.downloadedSongs().map { $0.toMediaSong() }
                 ImmersiveHeader(artworkURL: songs.first?.thumbnailURL, title: "Downloaded",
-                                subtitle: "\(songs.count) songs · \(formatBytes(env.downloads.totalDownloadSizeBytes()))", badge: "OFFLINE", size: 150)
+                                subtitle: "\(songs.count) songs, \(formatBytes(env.downloads.totalDownloadSizeBytes()))", badge: "OFFLINE", size: 150)
                 PlaybackActionRow(songs: songs, title: "Downloaded")
+                if let message = downloadError {
+                    Text(message).font(.system(size: 13)).foregroundStyle(.secondary)
+                        .padding(.horizontal, 16)
+                }
                 if !songs.isEmpty {
                     HStack {
                         Spacer()
@@ -1227,7 +1158,7 @@ public struct DownloadsView: View {
                 }
                 if songs.isEmpty {
                     EmptyStateView(title: "No downloads yet",
-                                   message: "Download songs from any song menu (⋯ → Download).")
+                                   message: "Download songs from any song menu.")
                 } else {
                     ForEach(Array(songs.enumerated()), id: \.element.id) { idx, song in
                         SongRow(song: song, isCurrent: env.audio.currentSong?.id == song.id, isPlaying: env.audio.isPlaying) {
@@ -1259,6 +1190,7 @@ public struct DownloadsView: View {
             .padding(.bottom, 120)
         }
         .navigationTitle("Downloaded")
+        .onReceive(env.downloads.$lastError) { downloadError = $0 }
         .confirmationDialog("Delete all downloaded songs?", isPresented: $showClearConfirm, titleVisibility: .visible) {
             Button("Delete all", role: .destructive) { env.downloads.clearAllDownloads() }
             Button("Cancel", role: .cancel) {}
@@ -1298,9 +1230,9 @@ public struct LocalSongsView: View {
                 .padding(.horizontal, 12).padding(.vertical, 9)
                 .background(Color.secondary.opacity(0.12), in: Capsule())
                 Menu {
-                    Button(sortDesc ? "Sort A–Z" : "Sort Z–A") { sortDesc.toggle() }
+                    Button(sortDesc ? "Sort A to Z" : "Sort Z to A") { sortDesc.toggle() }
                     Button("Rescan") { Task { await env.localMedia.rescan() } }
-                    Button("Import files…") { showImporter = true }
+                    Button("Import files") { showImporter = true }
                 } label: {
                     Image(systemName: "ellipsis").frame(width: 38, height: 38)
                         .background(Color.secondary.opacity(0.12), in: Circle())
@@ -1309,7 +1241,7 @@ public struct LocalSongsView: View {
             .padding(.horizontal, 16).padding(.vertical, 8)
 
             if env.localMedia.isScanning {
-                HStack { ProgressView(); Text("Scanning…").font(.subheadline) }.padding()
+                HStack { ProgressView(); Text("Scanning").font(.subheadline) }.padding()
             }
             if let err = env.localMedia.scanError {
                 Text(err).font(.caption).foregroundStyle(.red).padding(.horizontal, 16)
@@ -1464,7 +1396,7 @@ public struct HistoryView: View {
             } onMenu: { env.songMenuRequest = event.song }
             .padding(.horizontal, 16)
             .contextMenu {
-                ShareLink("Share", item: "\(event.song.title) — \(event.song.artistNamesJoined)")
+                ShareLink("Share", item: "\(event.song.title) by \(event.song.artistNamesJoined)")
             }
         }
     }

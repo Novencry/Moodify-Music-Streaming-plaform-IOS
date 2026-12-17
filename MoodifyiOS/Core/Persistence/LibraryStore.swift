@@ -12,6 +12,8 @@ public final class LibraryStore: ObservableObject {
 
     @Published public private(set) var changeVersion: Int = 0
     private func touch() { changeVersion &+= 1 }
+    /// For writes made outside the store (imports, rescans) that screens must see.
+    public func notifyChanged() { touch() }
 
     public init(container: ModelContainer) {
         self.container = container
@@ -117,11 +119,36 @@ public final class LibraryStore: ObservableObject {
         if let existing = song(id: songID) { db = existing }
         else if let media { db = upsertSong(media) }
         else { return }
+        let changed = db.liked != liked
         db.liked = liked
         db.likedDate = liked ? Date() : nil
         save(); touch()
+        if changed { onLikeChanged?(db.toMediaSong(), liked) }
     }
+    public var onLikeChanged: ((MediaSong, Bool) -> Void)?
     public func isLiked(songID: String) -> Bool { song(id: songID)?.liked ?? false }
+
+    public func setFollowing(_ ref: ArtistRef, following: Bool) {
+        if let existing = artist(id: ref.id) {
+            existing.subscribed = following
+            if existing.thumbnailURLString == nil { existing.thumbnailURLString = ref.thumbnailURL?.absoluteString }
+        } else {
+            context.insert(DBArtist(id: ref.id, name: ref.name, thumbnailURLString: ref.thumbnailURL?.absoluteString, subscribed: following))
+        }
+        save(); touch()
+    }
+    public func isFollowing(artistID: String) -> Bool { artist(id: artistID)?.subscribed ?? false }
+
+    /// Library shows only what the user kept: albums of liked songs, and artists
+    /// they follow or have liked songs by. Playing or importing alone adds nothing.
+    public func savedAlbums() -> [DBAlbum] {
+        let ids = Set(likedSongs().compactMap(\.albumID))
+        return allAlbums().filter { ids.contains($0.id) }
+    }
+    public func savedArtists() -> [DBArtist] {
+        let ids = Set(likedSongs().flatMap(\.artistIDs))
+        return allArtists().filter { $0.subscribed || ids.contains($0.id) }
+    }
 
     /// Record a play (Android: Event row + totalPlayTime, after history threshold).
     public func recordPlay(_ media: MediaSong, playTimeSec: Double = 0) {

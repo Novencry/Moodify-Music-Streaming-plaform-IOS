@@ -191,7 +191,7 @@ public final class TogetherService: ObservableObject {
         }
         listener.start(queue: DispatchQueue.main)
         startHostingLoops()
-        log("Hosting LAN room on port \(port) — invite: \(joinLink ?? "")")
+        log("Hosting LAN room on port \(port), invite: \(joinLink ?? "")")
     }
 
     private func localHostAddress() -> String? {

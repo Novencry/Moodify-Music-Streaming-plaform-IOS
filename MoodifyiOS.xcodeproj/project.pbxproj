@@ -17,13 +17,14 @@
 		7E2CF86E787C05DFD456B0F0 /* LocalMedia.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A203FC775D1CFE2DBDC0FDC /* LocalMedia.swift */; };
 		054CEC7285B90589B5AD1F7D /* Modules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11E5A9E75C74D2EA5D3EE843 /* Modules.swift */; };
 		CDABD2D0D5623506FD31A999 /* MusicRecognition.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6173A1EF2367B41856980819 /* MusicRecognition.swift */; };
+		32B146AD2ACC33D21EC15ABD /* PersonalMixes.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9F70C6486A0D23C2D2C323C /* PersonalMixes.swift */; };
+		B11952591026144D72F188EC /* PlaylistImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8658D9D9530E1A83CB56AA57 /* PlaylistImport.swift */; };
 		BFCEE6B0B70783CDCE942CC1 /* PromptPlaylist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45D73F9C4CA8B5ED61D4C4EA /* PromptPlaylist.swift */; };
-		66A0ADBF1E01BDFA5C89FAA7 /* RSSPodcasts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 345AF81B643A123691A7DDCA /* RSSPodcasts.swift */; };
-		E5D357F02F923BF114197D7F /* SpotifyImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60BF3D0C40D35EB7416E4B3A /* SpotifyImport.swift */; };
+		5EE0CCF67919E7E89900106F /* ReleaseRadar.swift in Sources */ = {isa = PBXBuildFile; fileRef = B87E299D1847C2380FAA11DC /* ReleaseRadar.swift */; };
+		8C313854178EA66A094EABD1 /* UpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B74C48DACF4DEBE5CBBB826 /* UpdateChecker.swift */; };
 		308F5C26495FE5C88CEC5F44 /* MediaModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BA8A18A24A8F91B75EFF112 /* MediaModels.swift */; };
 		C3E4AD1F19165C036AB8A960 /* AIProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2B99B90E882E884D8A3E733 /* AIProvider.swift */; };
 		9A679B5AF9B2AB1B740B9098 /* CatalogClients.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEF960F83339D8BC01489945 /* CatalogClients.swift */; };
-		7EBA3D9A7540424BC0528600 /* DiscordPresence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13D4093616DE2842D8D52757 /* DiscordPresence.swift */; };
 		3F4C9356F362A2157016DD92 /* InnerTubeClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11668F8D2DCDED7BD4E62827 /* InnerTubeClient.swift */; };
 		0E8D2A6233793CA03C3189B7 /* LyricsProviders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7594B308151869C986AF9BED /* LyricsProviders.swift */; };
 		92B732EB3351859ADEDDDE23 /* Scrobbling.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05B7A9F478EAE9DD59AC41CD /* Scrobbling.swift */; };
@@ -38,8 +39,10 @@
 		40267F4A8FC675AE831143D7 /* CommonViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 621AFBC3C1C7FC0BF49E5AA5 /* CommonViews.swift */; };
 		B24A3126B872AD8E27770B42 /* DetailViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D3A47D8E6F11372AC95F74F /* DetailViews.swift */; };
 		497483335B1F48FD9BD41687 /* ExtrasViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF479D7DD9C38F429AF2D877 /* ExtrasViews.swift */; };
+		CEFFB9BCEC8A0C969F691684 /* HomePersonalRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C1C46946DCCBF0D42B0A927 /* HomePersonalRows.swift */; };
 		55B21812CA03E7094E7A9561 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 229926F3E60807B812752891 /* HomeView.swift */; };
 		E8871C6425BB0830FC606B65 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E022008D65CDBBCC3C8BEEB /* LibraryView.swift */; };
+		7EB527D6E07CE89D771140B9 /* PlaylistImportViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96460034A55A128D771FB691 /* PlaylistImportViews.swift */; };
 		71E7761DF9F5E129E30EB738 /* LyricsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8092AFE6FF44C14E95278C7 /* LyricsView.swift */; };
 		2C2286843A97261812CB6268 /* PlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75076C4B5FD8D5A018DAFDF4 /* PlayerView.swift */; };
 		22D055E65AEA5D997959D946 /* QueueView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD06172E1CEFE88AD9512FBA /* QueueView.swift */; };
@@ -61,13 +64,14 @@
 		8A203FC775D1CFE2DBDC0FDC /* LocalMedia.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalMedia.swift; sourceTree = "<group>"; };
 		11E5A9E75C74D2EA5D3EE843 /* Modules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Modules.swift; sourceTree = "<group>"; };
 		6173A1EF2367B41856980819 /* MusicRecognition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicRecognition.swift; sourceTree = "<group>"; };
+		C9F70C6486A0D23C2D2C323C /* PersonalMixes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalMixes.swift; sourceTree = "<group>"; };
+		8658D9D9530E1A83CB56AA57 /* PlaylistImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaylistImport.swift; sourceTree = "<group>"; };
 		45D73F9C4CA8B5ED61D4C4EA /* PromptPlaylist.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptPlaylist.swift; sourceTree = "<group>"; };
-		345AF81B643A123691A7DDCA /* RSSPodcasts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RSSPodcasts.swift; sourceTree = "<group>"; };
-		60BF3D0C40D35EB7416E4B3A /* SpotifyImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpotifyImport.swift; sourceTree = "<group>"; };
+		B87E299D1847C2380FAA11DC /* ReleaseRadar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReleaseRadar.swift; sourceTree = "<group>"; };
+		2B74C48DACF4DEBE5CBBB826 /* UpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateChecker.swift; sourceTree = "<group>"; };
 		2BA8A18A24A8F91B75EFF112 /* MediaModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaModels.swift; sourceTree = "<group>"; };
 		C2B99B90E882E884D8A3E733 /* AIProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIProvider.swift; sourceTree = "<group>"; };
 		AEF960F83339D8BC01489945 /* CatalogClients.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogClients.swift; sourceTree = "<group>"; };
-		13D4093616DE2842D8D52757 /* DiscordPresence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscordPresence.swift; sourceTree = "<group>"; };
 		11668F8D2DCDED7BD4E62827 /* InnerTubeClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InnerTubeClient.swift; sourceTree = "<group>"; };
 		7594B308151869C986AF9BED /* LyricsProviders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsProviders.swift; sourceTree = "<group>"; };
 		05B7A9F478EAE9DD59AC41CD /* Scrobbling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Scrobbling.swift; sourceTree = "<group>"; };
@@ -82,8 +86,10 @@
 		621AFBC3C1C7FC0BF49E5AA5 /* CommonViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommonViews.swift; sourceTree = "<group>"; };
 		0D3A47D8E6F11372AC95F74F /* DetailViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetailViews.swift; sourceTree = "<group>"; };
 		EF479D7DD9C38F429AF2D877 /* ExtrasViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtrasViews.swift; sourceTree = "<group>"; };
+		5C1C46946DCCBF0D42B0A927 /* HomePersonalRows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomePersonalRows.swift; sourceTree = "<group>"; };
 		229926F3E60807B812752891 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		8E022008D65CDBBCC3C8BEEB /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
+		96460034A55A128D771FB691 /* PlaylistImportViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaylistImportViews.swift; sourceTree = "<group>"; };
 		B8092AFE6FF44C14E95278C7 /* LyricsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsView.swift; sourceTree = "<group>"; };
 		75076C4B5FD8D5A018DAFDF4 /* PlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerView.swift; sourceTree = "<group>"; };
 		DD06172E1CEFE88AD9512FBA /* QueueView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QueueView.swift; sourceTree = "<group>"; };
@@ -169,9 +175,11 @@
 				8A203FC775D1CFE2DBDC0FDC /* LocalMedia.swift */,
 				11E5A9E75C74D2EA5D3EE843 /* Modules.swift */,
 				6173A1EF2367B41856980819 /* MusicRecognition.swift */,
+				C9F70C6486A0D23C2D2C323C /* PersonalMixes.swift */,
+				8658D9D9530E1A83CB56AA57 /* PlaylistImport.swift */,
 				45D73F9C4CA8B5ED61D4C4EA /* PromptPlaylist.swift */,
-				345AF81B643A123691A7DDCA /* RSSPodcasts.swift */,
-				60BF3D0C40D35EB7416E4B3A /* SpotifyImport.swift */,
+				B87E299D1847C2380FAA11DC /* ReleaseRadar.swift */,
+				2B74C48DACF4DEBE5CBBB826 /* UpdateChecker.swift */,
 			);
 			path = Features;
 			sourceTree = "<group>";
@@ -189,7 +197,6 @@
 			children = (
 				C2B99B90E882E884D8A3E733 /* AIProvider.swift */,
 				AEF960F83339D8BC01489945 /* CatalogClients.swift */,
-				13D4093616DE2842D8D52757 /* DiscordPresence.swift */,
 				11668F8D2DCDED7BD4E62827 /* InnerTubeClient.swift */,
 				7594B308151869C986AF9BED /* LyricsProviders.swift */,
 				05B7A9F478EAE9DD59AC41CD /* Scrobbling.swift */,
@@ -278,6 +285,7 @@
 		8E281AEE468B34C002542536 /* Home */ = {
 			isa = PBXGroup;
 			children = (
+				5C1C46946DCCBF0D42B0A927 /* HomePersonalRows.swift */,
 				229926F3E60807B812752891 /* HomeView.swift */,
 			);
 			path = Home;
@@ -287,6 +295,7 @@
 			isa = PBXGroup;
 			children = (
 				8E022008D65CDBBCC3C8BEEB /* LibraryView.swift */,
+				96460034A55A128D771FB691 /* PlaylistImportViews.swift */,
 			);
 			path = Library;
 			sourceTree = "<group>";
@@ -416,13 +425,14 @@
 				7E2CF86E787C05DFD456B0F0 /* LocalMedia.swift in Sources */,
 				054CEC7285B90589B5AD1F7D /* Modules.swift in Sources */,
 				CDABD2D0D5623506FD31A999 /* MusicRecognition.swift in Sources */,
+				32B146AD2ACC33D21EC15ABD /* PersonalMixes.swift in Sources */,
+				B11952591026144D72F188EC /* PlaylistImport.swift in Sources */,
 				BFCEE6B0B70783CDCE942CC1 /* PromptPlaylist.swift in Sources */,
-				66A0ADBF1E01BDFA5C89FAA7 /* RSSPodcasts.swift in Sources */,
-				E5D357F02F923BF114197D7F /* SpotifyImport.swift in Sources */,
+				5EE0CCF67919E7E89900106F /* ReleaseRadar.swift in Sources */,
+				8C313854178EA66A094EABD1 /* UpdateChecker.swift in Sources */,
 				308F5C26495FE5C88CEC5F44 /* MediaModels.swift in Sources */,
 				C3E4AD1F19165C036AB8A960 /* AIProvider.swift in Sources */,
 				9A679B5AF9B2AB1B740B9098 /* CatalogClients.swift in Sources */,
-				7EBA3D9A7540424BC0528600 /* DiscordPresence.swift in Sources */,
 				3F4C9356F362A2157016DD92 /* InnerTubeClient.swift in Sources */,
 				0E8D2A6233793CA03C3189B7 /* LyricsProviders.swift in Sources */,
 				92B732EB3351859ADEDDDE23 /* Scrobbling.swift in Sources */,
@@ -437,8 +447,10 @@
 				40267F4A8FC675AE831143D7 /* CommonViews.swift in Sources */,
 				B24A3126B872AD8E27770B42 /* DetailViews.swift in Sources */,
 				497483335B1F48FD9BD41687 /* ExtrasViews.swift in Sources */,
+				CEFFB9BCEC8A0C969F691684 /* HomePersonalRows.swift in Sources */,
 				55B21812CA03E7094E7A9561 /* HomeView.swift in Sources */,
 				E8871C6425BB0830FC606B65 /* LibraryView.swift in Sources */,
+				7EB527D6E07CE89D771140B9 /* PlaylistImportViews.swift in Sources */,
 				71E7761DF9F5E129E30EB738 /* LyricsView.swift in Sources */,
 				2C2286843A97261812CB6268 /* PlayerView.swift in Sources */,
 				22D055E65AEA5D997959D946 /* QueueView.swift in Sources */,
@@ -484,15 +496,15 @@
 				INFOPLIST_FILE = MoodifyiOS/Info.plist;
 				INFOPLIST_KEY_UILaunchStoryboardName = "";
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
-				MARKETING_VERSION = 3.5.0;
-				CURRENT_PROJECT_VERSION = 30500;
+				MARKETING_VERSION = 3.6.1;
+				CURRENT_PROJECT_VERSION = 30601;
 				PRODUCT_BUNDLE_IDENTIFIER = com.moodify.player;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
-				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				ENABLE_PREVIEWS = YES;
 			};
 			name = Debug;
 		};
@@ -508,15 +520,16 @@
 				INFOPLIST_FILE = MoodifyiOS/Info.plist;
 				INFOPLIST_KEY_UILaunchStoryboardName = "";
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
-				MARKETING_VERSION = 3.5.0;
-				CURRENT_PROJECT_VERSION = 30500;
+				MARKETING_VERSION = 3.6.1;
+				CURRENT_PROJECT_VERSION = 30601;
 				PRODUCT_BUNDLE_IDENTIFIER = com.moodify.player;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
-				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				ENABLE_PREVIEWS = NO;
 			};
 			name = Release;
 		};

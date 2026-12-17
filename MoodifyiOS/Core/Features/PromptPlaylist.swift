@@ -35,15 +35,7 @@ public final class PromptPlaylistService {
                     var resolved: [MediaSong] = []
                     for pick in picks.prefix(12) {
                         let track = CatalogTrack(id: pick.id, title: pick.title, artist: pick.artist, source: .musicBrainz)
-                        let song = await catalogs.resolveToSong(track)
-                        if song.source != .musicBrainz || song.id != track.id {
-                            resolved.append(song)
-                        } else {
-                            // resolveToSong returns YTM match or preview-less metadata song; search fallback
-                            if let songs = try? await innerTube.search(query: "\(pick.artist) \(pick.title)", filter: .song).songs, let first = songs.first {
-                                resolved.append(first)
-                            }
-                        }
+                        if let song = await catalogs.resolveToSong(track) { resolved.append(song) }
                     }
                     if !resolved.isEmpty { return resolved }
                 }
