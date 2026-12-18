@@ -1,7 +1,7 @@
 # Moodify for iOS
 
 Native SwiftUI client for Moodify: YouTube Music streaming, a local library,
-synced lyrics, downloads and DJ sessions. Version 3.6.1 (build 30601),
+synced lyrics, downloads and DJ sessions. Version 3.6.2 (build 30602),
 iOS 17 or later.
 
 Every screen below was captured in the iOS 27.2 simulator (iPhone 18 Pro)
@@ -122,6 +122,15 @@ Other sideloading tools such as AltStore or SideStore can install the same
 ## Changelog
 
 The same notes live in [`CHANGELOG.md`](CHANGELOG.md).
+
+### [3.6.2] - 2026-12-18
+
+#### Fixed
+- **The app could not be installed on any iPhone or iPad.** Info.plist
+  listed "iPhone" and "iPad" under UISupportedDevices, which expects exact
+  model codes, so iOS rejected every device with
+  DeviceNotSupportedByThinning. The key is removed, and the release build
+  now fails if it comes back.
 
 ### [3.6.1] - 2026-12-16
 

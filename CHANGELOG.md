@@ -3,7 +3,16 @@
 All notable changes to Moodify for iOS are documented here. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-The current app version is 3.6.1 (build 30601).
+The current app version is 3.6.2 (build 30602).
+
+## [3.6.2] - 2026-12-18
+
+### Fixed
+- **The app could not be installed on any iPhone or iPad.** Info.plist
+  listed "iPhone" and "iPad" under UISupportedDevices, which expects exact
+  model codes, so iOS rejected every device with
+  DeviceNotSupportedByThinning. The key is removed, and the release build
+  now fails if it comes back.
 
 ## [3.6.1] - 2026-12-16
 
