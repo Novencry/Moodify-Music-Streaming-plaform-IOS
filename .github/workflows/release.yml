@@ -49,14 +49,8 @@ jobs:
             || { echo "CHANGELOG.md has no '## [${VERSION}]' section"; exit 1; }
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
-      - name: Check Info.plist installs on real devices
-        run: |
-          # UISupportedDevices takes model codes (iPhone14,3); family names like
-          # "iPhone" match no device, and installs fail with DeviceNotSupportedByThinning.
-          if /usr/libexec/PlistBuddy -c "Print :UISupportedDevices" MoodifyiOS/Info.plist >/dev/null 2>&1; then
-            echo "Remove UISupportedDevices from MoodifyiOS/Info.plist; device families come from TARGETED_DEVICE_FAMILY."
-            exit 1
-          fi
+      - name: Check Info.plist works on real devices
+        run: sh tools/check_info_plist.sh
 
       - name: Write Secrets.xcconfig with public identifiers only
         run: |

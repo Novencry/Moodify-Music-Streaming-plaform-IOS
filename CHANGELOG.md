@@ -3,7 +3,16 @@
 All notable changes to Moodify for iOS are documented here. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-The current app version is 3.6.2 (build 30602).
+The current app version is 3.6.3 (build 30603).
+
+## [3.6.3] - 2026-12-18
+
+### Fixed
+- **Every screen was letterboxed on iPhone.** The app had no launch screen,
+  so iOS ran it at an old, smaller screen size and scaled it up: black bars
+  above and below, oversized text, cut-off labels and a clipped
+  Permissions title. The app now has a launch screen and fills the
+  display. CI and the release build fail if the launch screen goes missing.
 
 ## [3.6.2] - 2026-12-18
 

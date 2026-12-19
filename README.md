@@ -1,7 +1,7 @@
 # Moodify for iOS
 
 Native SwiftUI client for Moodify: YouTube Music streaming, a local library,
-synced lyrics, downloads and DJ sessions. Version 3.6.2 (build 30602),
+synced lyrics, downloads and DJ sessions. Version 3.6.3 (build 30603),
 iOS 17 or later.
 
 Every screen below was captured in the iOS 27.2 simulator (iPhone 18 Pro)
@@ -122,6 +122,15 @@ Other sideloading tools such as AltStore or SideStore can install the same
 ## Changelog
 
 The same notes live in [`CHANGELOG.md`](CHANGELOG.md).
+
+### [3.6.3] - 2026-12-18
+
+#### Fixed
+- **Every screen was letterboxed on iPhone.** The app had no launch screen,
+  so iOS ran it at an old, smaller screen size and scaled it up: black bars
+  above and below, oversized text and cut-off labels. The app now has a
+  launch screen and fills the display. CI and the release build fail if the
+  launch screen goes missing.
 
 ### [3.6.2] - 2026-12-18
 

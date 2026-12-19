@@ -494,10 +494,9 @@
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = "";
 				INFOPLIST_FILE = MoodifyiOS/Info.plist;
-				INFOPLIST_KEY_UILaunchStoryboardName = "";
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
-				MARKETING_VERSION = 3.6.2;
-				CURRENT_PROJECT_VERSION = 30602;
+				MARKETING_VERSION = 3.6.3;
+				CURRENT_PROJECT_VERSION = 30603;
 				PRODUCT_BUNDLE_IDENTIFIER = com.moodify.player;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
@@ -518,10 +517,9 @@
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = "";
 				INFOPLIST_FILE = MoodifyiOS/Info.plist;
-				INFOPLIST_KEY_UILaunchStoryboardName = "";
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
-				MARKETING_VERSION = 3.6.2;
-				CURRENT_PROJECT_VERSION = 30602;
+				MARKETING_VERSION = 3.6.3;
+				CURRENT_PROJECT_VERSION = 30603;
 				PRODUCT_BUNDLE_IDENTIFIER = com.moodify.player;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;

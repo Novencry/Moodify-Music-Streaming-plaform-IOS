@@ -38,6 +38,9 @@ jobs:
           xcodebuild -version || true
           ls /Applications | grep -i xcode || true
 
+      - name: Check Info.plist works on real devices
+        run: sh tools/check_info_plist.sh
+
       - name: Write Secrets.xcconfig with public identifiers only
         run: |
           python3 - <<'PY'
